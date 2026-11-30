@@ -18,3 +18,13 @@
 @media(max-width:1000px),(max-height:720px){.circuit-hint-guidance{font-size:10px;gap:5px}.circuit-hint-guidance button{padding:2px 5px;font-size:9px;min-height:23px}}
 @media(prefers-reduced-motion:reduce){.hint-box,.hint-ghost-wire{animation:none}}
 html[data-reduced-motion=true] .hint-box,html[data-reduced-motion=true] .hint-ghost-wire{animation:none}
+
+/* Live diagnosis overlays never intercept gate dragging, terminals, or real wires. */
+.hint-existing .hint-corners{stroke:#88c9ac;opacity:.65}.hint-existing .hint-box{stroke:#88c9ac}
+.hint-incorrect-wire .cable-outline,.hint-incorrect-wire .cable-shadow{filter:drop-shadow(0 0 4px #ff6868)}
+.hint-incorrect-wire path:not(.wire-hit){stroke:#ed6666!important}
+.hint-error-frame{fill:none;stroke:#f17d75;stroke-width:3;filter:drop-shadow(0 0 4px #f2555544)}
+.hint-error-label{fill:#ffaca0;font:700 11px 'Trebuchet MS',Arial,sans-serif;paint-order:stroke;stroke:#182b3e;stroke-width:3px}
+.hint-missing-terminal .ceramic-socket,.hint-missing-terminal .pin{stroke:#ffe09a!important;stroke-width:3;filter:drop-shadow(0 0 4px #ebbe58)}
+.circuit-hint-dialogue{position:absolute;inset:0;z-index:24;display:flex;align-items:center;justify-content:center;background:#07101c99;padding:18px}
+.circuit-hint-dialogue .paper-window{max-height:calc(100% - 12px)!important;overflow-y:auto}

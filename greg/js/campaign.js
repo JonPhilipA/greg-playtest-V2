@@ -1,7 +1,11 @@
+import {flightOperational,flightMissionComplete} from './flight-program.js';
+import {memoryRestored} from './memory-lesson.js';
+import {NARRATIVE_COPY} from './dialogue-copy.js';
+import {FINAL_ROOMS} from './final-rooms.js';
 import {signedTutorialRequired} from './signed-binary.js';
 import {gardenExitPhase} from './garden-exit.js';
 import {gardenDecoderComplete} from './garden-decoder.js';
-import {isEarly,serviceState,roomRepairIds,splitGallery,campaignRoute,LEGACY_ROUTE,GALLERY_ROUTE} from './curriculum-profile.js';
+import {isEarly,serviceState,roomRepairIds,splitGallery,campaignRoute,LEGACY_ROUTE,GALLERY_ROUTE,retiredCampaignPuzzle} from './curriculum-profile.js';
 import {checkRoomRepairs,checkRoomRelease,checkRepairStatus} from './progression.js';
 import {LEVELS} from './puzzles.js';
 const input=(id,label)=>({id,type:'INPUT',label,width:1});
@@ -37,27 +41,32 @@ export const CAMPAIGN_ROOMS={
 CAMPAIGN_ROOMS.testbay={title:'The environmental test bay',subtitle:'DECK 01 / PHYSICAL ENGINEERING',repairs:['cryo_signed','hull','pressure_width'],machine:'sensorArray',accent:'#83a7bf'};
 CAMPAIGN_ROOMS.blackbox={title:'The black box vault',subtitle:'DECK 01 / FLIGHT RECORDER ARCHIVE',repairs:['log_overflow'],machine:'sensorArray',accent:'#c68d52',record:CAMPAIGN_ROOMS.sensors.record};
 CAMPAIGN_ROOMS.computation={title:'The computation lab',subtitle:'DECK 01 / ARITHMETIC ENGINEERING',repairs:['navbits','trajectory','ripple_adder','twos_complement','addsub'],machine:'chartTable',accent:'#83a7bf'};
+for(const [id,room]of Object.entries(FINAL_ROOMS))CAMPAIGN_ROOMS[id]={title:room.title,subtitle:room.subtitle,repairs:[],accent:'#82bdcf',intro:room.objective};
 export const CAMPAIGN_ORDER=LEGACY_ROUTE.slice(2);
 export const campaignRooms=w=>campaignRoute(w).slice(2);
-export const ALL_ROOM_IDS=[...GALLERY_ROUTE];
+export const ALL_ROOM_IDS=[...new Set([...GALLERY_ROUTE,...LEGACY_ROUTE,'blackbox'])];
 export const campaignRecord=room=>room==='blackbox'?'record_sensors':'record_'+room;
 export const repairedRoom=(w,room)=>!!CAMPAIGN_ROOMS[room]&&checkRoomRepairs(w,room).ok;
 export const canAdvance=(w,room)=>!!CAMPAIGN_ROOMS[room]&&checkRoomRelease(w,room).ok;
-export const completedRepairs=w=>Object.keys(w.machines).filter(id=>!(id==='adc_precision'&&w.foundation.curriculum.arithmeticVersion>=2)&&checkRepairStatus(w,id)).length;
+export const completedRepairs=w=>Object.keys(w.machines).filter(id=>!retiredCampaignPuzzle(w,id)&&!(id==='adc_precision'&&w.foundation.curriculum.arithmeticVersion>=2)&&checkRepairStatus(w,id)).length;
 export function campaignObjective(w){
   const room=CAMPAIGN_ROOMS[w.room];
   if(w.ending)return w.ending==='manual'?'The refuge course is set. The crew has the helm.':'The refuge course is set. G.R.E.G. flies with the crew’s consent.';
   if(!room)return null;
+  if(w.room==='flightdeck')return flightMissionComplete(w)?'MISSION COMPLETE · KESTREL SYSTEMS RESTORED':flightOperational(w)?'Flight computer ONLINE. Activate the physical LAUNCH control.':'Use the flight computer to program the registers and ALU.';
+  if(w.room==='memorycore')return !w.machines.float_nav?.certified?'Upgrade the XOR4 ALU workstation before restoring clocked memory.':memoryRestored(w)?'MEMORY CORE ONLINE. Proceed to the Flight Deck.':w.foundation.blueprints.acquired['bp.dff']?'Use the D flip-flop testing station to restore the Memory Core.':'Collect the D flip-flop blueprint on the floor beside its Memory Core workstation.';
+  if(FINAL_ROOMS[w.room])return FINAL_ROOMS[w.room].objective;
   if(w.room==='relay'&&nandBusy(w))return nandPhase(w)==='entry'?'The workshop doors are open. Step inside…':nandPhase(w)==='blackout'?'Power failure. Emergency lighting is coming online…':'The power surge has sealed both doors.';
   if(w.room==='relay'&&nandPhase(w)==='emergency')return 'Emergency power only. Rebuild the lighting inverter with NAND.';
-  if(isEarly(w)&&w.room==='life'&&serviceState(w)?.triggered&&!serviceState(w).applied)return !serviceState(w).circuitInspected?'INSPECT THE FAILED SCRUBBER CONTROLLER.':!serviceState(w).drawerCollected?'Open the scrubber panel and grab its emergency components.':"Recreate the original scrubber behavior using the available components.";
+  if(isEarly(w)&&w.room==='life'&&serviceState(w)?.triggered&&!serviceState(w).applied)return !serviceState(w).circuitInspected?'INVESTIGATE THE SCRUBBER EMERGENCY.':!serviceState(w).drawerCollected?'Open the scrubber panel and grab its emergency components.':"Recreate the original scrubber behavior using the available components.";
   if(isEarly(w)&&w.room==='life'&&gardenExitPhase(w)==='released')return 'PROCEED TO THE NAND WORKSHOP.';
   if(isEarly(w)&&w.room==='life'&&w.machines.safetycutoff?.certified&&!serviceState(w)?.triggered)return gardenDecoderComplete(w)?'PROCEED TO THE NAND WORKSHOP.':'Calibrate the Binary Data Decoder at the computer kiosk.';
   if(isEarly(w)&&!splitGallery(w)&&w.room==='sensors'&&w.machines.log_overflow?.certified)return 'LISTENING GALLERY COMPLETE · Proceed toward the Computation Lab. Its campaign lessons are not yet available.';
   if(isEarly(w)&&w.room==='relay'&&w.machines.nandor.certified&&!w.foundation.fabrication.nand)return 'The fabricator restores automatic component supply when the final NAND controller is engaged.';
   if(w.room===(splitGallery(w)?'testbay':'sensors')&&w.machines.xorfab?.certified&&signedTutorialRequired(w))return 'CALIBRATE SIGNED BINARY AT THE TRAINING CONSOLE.';
   if(splitGallery(w)&&w.room==='navigation'&&!w.foundation.curriculum.arithmeticGrandfathered)return w.machines.float_nav?.certified?'P20 COMPLETE · ALU arithmetic foundation restored. Further ALU lessons remain planned.':'UPGRADE THE FOUR-BIT ADDER SO SUB SELECTS ADDITION OR SUBTRACTION.';
-  if(w.room===(splitGallery(w)?'blackbox':'sensors')&&w.machines.pressure_width?.certified&&!w.foundation.curriculum.asciiActivity?.complete)return 'DECODE THE ASCII TRANSMISSION AT THE VAULT TERMINAL.';
+  if(!splitGallery(w)&&w.room==='sensors'&&w.machines.pressure_width?.certified&&!w.foundation.curriculum.asciiActivity?.complete)return 'DECODE THE ASCII TRANSMISSION AT THE VAULT TERMINAL.';
+  if(splitGallery(w)&&w.room==='testbay'&&checkRoomRelease(w,'testbay').ok)return 'PROCEED TO THE COMPUTATION LAB.';
   const next=roomRepairIds(w,w.room,room.repairs).find(id=>!(id==='ripple_adder'&&w.foundation.curriculum.rippleLegacy)&&!w.machines[id].certified);
   if(next)return next==='firewall'&&w.circuits.firewall.configuration?'CONFIGURE THE SENSOR STATUS DECODER.':next==='adc_precision'?'REPAIR THE CORRUPTED TRANSMISSION.':next==='log_overflow'?'DIAGNOSE THE NAVIGATION LOG STORAGE.':'Repair the '+CAMPAIGN_REPAIRS[next].short.toLowerCase()+'.';
   return w.room==='bridge'?'Use the helm and choose who flies the Kestrel.':'The forward hatch is released. Continue through the ship.';
@@ -87,3 +96,8 @@ export const NAND_DIALOGUE={
  'nand-completeness':['G.R.E.G.','NAND is functionally complete. That means NAND gates alone can build every other Boolean logic function. We can replace the NOT, AND, and OR controllers without finding those parts.'],
  'nand-memory':['G.R.E.G.','I do not remember the exact wiring. Another small gap in my memory. But I can help you work it out from the truth tables. Start with the burned lighting inverter; ask for a hint whenever you need one.'],
 };
+
+for(const [room,heading]of Object.entries({life:'Life-Support Garden',relay:'NAND Workshop',sensors:'Listening Gallery',navigation:'Navigation Control',reactor:'Reactor Control',bridge:'Bridge'})){const lines=NARRATIVE_COPY[heading+' — Room introduction'];if(lines&&CAMPAIGN_ROOMS[room])CAMPAIGN_ROOMS[room].intro=lines[0].text;}
+for(const [room,heading]of Object.entries({life:'The sleepers were protected',relay:'A recall without a return',sensors:'The order that survived',navigation:'A course chosen together',reactor:'A promise in nonvolatile ink'})){const lines=NARRATIVE_COPY['Optional archive — '+heading];if(lines&&CAMPAIGN_ROOMS[room]?.record)CAMPAIGN_ROOMS[room].record.reply=lines[0].text;}
+if(CAMPAIGN_ROOMS.bridge.record)CAMPAIGN_ROOMS.bridge.record.reply=NARRATIVE_COPY['Optional final archive — There is no hidden third order'][0].text;
+for(const [id,heading]of Object.entries({manual:'Manual control',greg:'G.R.E.G. control'})){const lines=NARRATIVE_COPY['Ending — '+heading];ENDINGS[id].line=lines.find(l=>l.speaker==='G.R.E.G.').text;ENDINGS[id].text=lines.find(l=>l.speaker==='Narrator').text;}

@@ -28,7 +28,7 @@ const readings=Object.freeze({sensordiff:['SIGNAL MISMATCH','A / B MONITOR'],xor
 export function equipmentReading(w,id,state){
  if(!needsAttention(state)&&state!=='repaired'&&state!=='operating')return EQUIPMENT_LABELS[state]||'';
  // A partially calibrated two-stage decoder must show the player's real interpretations.
- if(id==='cryo_signed'){const c=w.circuits[id]?.configuration||{};return `CRYO ${c.temperature==='signed'?'−10':'+246'}°C / ${c.speed==='unsigned'?246:-10} RPM`;}
+ if(id==='cryo_signed'){const c=w.circuits[id]?.configuration||{};return `CRYO ${c.temperature==='signed'?'−10':'+246'}°C / ${c.speed==='unsigned'?180:-76} RPM`;}
  if(id==='pressure_width'){const width=w.circuits[id]?.configuration?.width||8;return `${width} BITS / ${300%2**width} kPa`;}
  const reading=readings[id];return reading?reading[state==='repaired'||state==='operating'?1:0]:EQUIPMENT_LABELS[state]||'';
 }

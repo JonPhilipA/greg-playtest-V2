@@ -1,4 +1,4 @@
-import {isEarly,galleryEnabled,puzzleRoom} from './curriculum-profile.js';
+import {isEarly,galleryEnabled,puzzleRoom,splitGallery} from './curriculum-profile.js';
 // Display order is presentation. Stable IDs and explicit profiles are save identity.
 // Package 1 runs the 16 legacy adapters; target requirements are data for later packages.
 export const ACTIVE_PROFILE = 'compatibility';
@@ -698,7 +698,7 @@ export const PUZZLES = freeze([
       "allowedTypes": []
     },
     "rewards": {
-      "description": "Engineering Manual reference",
+      "description": "Educational activity completed",
       "implemented": true
     },
     "completionEvents": [
@@ -724,7 +724,7 @@ export const PUZZLES = freeze([
       "Sum, carry and XOR"
     ],
     "prerequisites": [
-      "log_overflow"
+      "pressure_width"
     ],
     "requiredCertifications": [],
     "conceptPrerequisites": [],
@@ -900,7 +900,7 @@ export const PUZZLES = freeze([
       "allowedTypes": []
     },
     "rewards": {
-      "description": "Engineering Manual reference",
+      "description": "Educational activity completed",
       "implemented": true
     },
     "completionEvents": [
@@ -963,7 +963,7 @@ export const PUZZLES = freeze([
     "id": "float_nav",
     "displayOrder": 20,
     "name": "Controllable Adder/Subtractor",
-    "roomId": "navigation",
+    "roomId": "memorycore",
     "type": "circuit",
     "contentVersion": 1,
     "validatorVersion": 1,
@@ -983,7 +983,7 @@ export const PUZZLES = freeze([
       "equipment:float_nav"
     ],
     "roomAccessRequirements": {
-      "roomId": "navigation",
+      "roomId": "memorycore",
       "requiresLocalPresence": true
     },
     "toolPolicy": {
@@ -1313,7 +1313,7 @@ export const PUZZLES = freeze([
       "Byte addresses, arrays, stride and pointer arithmetic"
     ],
     "prerequisites": [
-      "log_overflow"
+      "pressure_width"
     ],
     "requiredCertifications": [],
     "conceptPrerequisites": [
@@ -1497,15 +1497,16 @@ export const PUZZLES = freeze([
     }
   }
 ]);
-const HISTORICAL_FIREWALL = freeze({"id": "firewall", "displayOrder": 14, "name": "Sensor Status Decoder", "roomId": "blackbox", "type": "representation", "contentVersion": 2, "validatorVersion": 2, "concepts": ["Bitwise AND, OR and status masks"], "prerequisites": ["pressure_width"], "requiredCertifications": [], "conceptPrerequisites": [], "investigationRequirements": ["equipment:firewall"], "roomAccessRequirements": {"roomId": "blackbox", "requiresLocalPresence": true}, "toolPolicy": {"source": "equipment-console", "requiresFabrication": false, "allowedTypes": []}, "rewards": {"description": "Engineering Manual reference", "implemented": true}, "completionEvents": [{"type": "machine.repaired", "machineId": "firewall"}], "optionalBlueprintSuggestions": [], "implemented": true, "compatibility": {"repairId": "firewall", "roomId": "sensors", "contentVersion": 1, "validatorVersion": 1, "prerequisites": ["nandor"], "conceptPrerequisites": [], "requiredCertifications": [], "toolPolicy": {"source": "legacy-repair", "unlimited": true}}});
-const ASCII_ACTIVITY = freeze({"id": "adc_precision", "displayOrder": null, "name": "ASCII Transmission Terminal", "roomId": "blackbox", "type": "representation", "contentVersion": 2, "validatorVersion": 2, "concepts": ["ASCII, char arrays and null termination"], "prerequisites": ["pressure_width"], "requiredCertifications": [], "conceptPrerequisites": [], "investigationRequirements": ["equipment:adc_precision"], "roomAccessRequirements": {"roomId": "blackbox", "requiresLocalPresence": true}, "toolPolicy": {"source": "equipment-console", "requiresFabrication": false, "allowedTypes": []}, "rewards": {"description": "Engineering Manual reference", "implemented": true}, "completionEvents": [{"type": "machine.repaired", "machineId": "adc_precision"}], "optionalBlueprintSuggestions": [], "implemented": true, "compatibility": null, "curriculumOnly": true, "numbered": false});
+const HISTORICAL_FIREWALL = freeze({"id": "firewall", "displayOrder": 14, "name": "Sensor Status Decoder", "roomId": "blackbox", "type": "representation", "contentVersion": 2, "validatorVersion": 2, "concepts": ["Bitwise AND, OR and status masks"], "prerequisites": ["pressure_width"], "requiredCertifications": [], "conceptPrerequisites": [], "investigationRequirements": ["equipment:firewall"], "roomAccessRequirements": {"roomId": "blackbox", "requiresLocalPresence": true}, "toolPolicy": {"source": "equipment-console", "requiresFabrication": false, "allowedTypes": []}, "rewards": {"description": "Educational activity completed", "implemented": true}, "completionEvents": [{"type": "machine.repaired", "machineId": "firewall"}], "optionalBlueprintSuggestions": [], "implemented": true, "compatibility": {"repairId": "firewall", "roomId": "sensors", "contentVersion": 1, "validatorVersion": 1, "prerequisites": ["nandor"], "conceptPrerequisites": [], "requiredCertifications": [], "toolPolicy": {"source": "legacy-repair", "unlimited": true}}});
+const ASCII_ACTIVITY = freeze({"id": "adc_precision", "displayOrder": null, "name": "ASCII Transmission Terminal", "roomId": "blackbox", "type": "representation", "contentVersion": 2, "validatorVersion": 2, "concepts": ["ASCII, char arrays and null termination"], "prerequisites": ["pressure_width"], "requiredCertifications": [], "conceptPrerequisites": [], "investigationRequirements": ["equipment:adc_precision"], "roomAccessRequirements": {"roomId": "blackbox", "requiresLocalPresence": true}, "toolPolicy": {"source": "equipment-console", "requiresFabrication": false, "allowedTypes": []}, "rewards": {"description": "Educational activity completed", "implemented": true}, "completionEvents": [{"type": "machine.repaired", "machineId": "adc_precision"}], "optionalBlueprintSuggestions": [], "implemented": true, "compatibility": null, "curriculumOnly": true, "numbered": false});
 export const COMPATIBILITY_PUZZLES=Object.freeze([HISTORICAL_FIREWALL]);
 export const PUZZLE_DEFINITIONS = Object.freeze(Object.fromEntries(PUZZLES.map(p=>[p.id,p])));
-export const ROOM_IDS = Object.freeze(['engine','corridor','life','relay','sensors','testbay','blackbox','computation','navigation','reactor','bridge']);
+export const ROOM_IDS = Object.freeze(['engine','corridor','life','relay','sensors','testbay','blackbox','computation','memorycore','flightdeck','navigation','reactor','bridge']);
 export const ROOM_RECORDS = Object.freeze({corridor:'override',life:'record_life',relay:'record_relay',sensors:'record_sensors',navigation:'record_navigation',reactor:'record_reactor',bridge:'record_bridge'});
 export const getPuzzle = id => typeof id==='string'&&Object.hasOwn(PUZZLE_DEFINITIONS,id)?PUZZLE_DEFINITIONS[id]:id==='firewall'?HISTORICAL_FIREWALL:id==='adc_precision'?ASCII_ACTIVITY:null;
 function basePlayablePuzzle(id,w){
   const p=getPuzzle(id);
+  if(id==='flight_program'&&splitGallery(w))return {...p,implemented:true,roomId:'flightdeck',prerequisites:['addsub'],conceptPrerequisites:['memory.dff'],requiredCertifications:[],investigationRequirements:[],roomAccessRequirements:{roomId:'flightdeck',requiresLocalPresence:true},toolPolicy:{source:'flight-computer',requiresFabrication:false,allowedTypes:[]},rewards:{description:'Flight computer online and LAUNCH enabled',implemented:true}};
   if(galleryEnabled(w)&&id==='firewall')return null;
   if(galleryEnabled(w)&&['navbits','trajectory','ripple_adder','twos_complement','addsub'].includes(id))return {...p,roomAccessRequirements:{roomId:'computation',requiresLocalPresence:true}};
   if(galleryEnabled(w)&&['adc_precision','log_overflow'].includes(id))return {...p,roomAccessRequirements:{roomId:'sensors',requiresLocalPresence:true}};

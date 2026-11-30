@@ -1,4 +1,6 @@
 import {drawRoomDoor} from './room-door.js';
+import {finalRoomEnvironment} from './final-rooms.js';
+import {drawFinalRoom} from './final-room-renderer.js';
 import {DOOR_CENTERS,WALK_FLOOR,floorSurface} from './room-door-layout.js';
 import {equippedCosmetic} from './outfitter-state.js';
 import {cosmeticMaterial} from './cosmetic-material.js';
@@ -12,6 +14,7 @@ import {drawOpeningRoom} from './opening-renderer.js';
 const worryWorkshop=w=>w.nandEvent?.failed&&!w.machines.nandnot?.certified;
 import {extendedGarden} from './exploration.js';
 import {drawGarden} from './garden-renderer.js';
+import {gardenImpactOffset} from './garden-malfunction.js';
 import {drawWorkshop} from './workshop-renderer.js';
 import {isEarly,serviceState} from './curriculum-profile.js';
 import {drawCampaign} from './campaign-renderer.js';
@@ -64,8 +67,9 @@ export class Renderer {
     this.canvas.dataset.engineerCosmetic=equippedCosmetic(w,'engineer').id;this.canvas.dataset.gregCosmetic=equippedCosmetic(w,'greg').id;
     prepareEquipment(this,w,a);
     this.engineerFrame=this.engineerVisual.current(w,a,{reduced,visible:worldVisible});
+    if(finalRoomEnvironment(w)){this.reaction=reaction;drawFinalRoom(this,w,a,{reduced});this.companion(w,a,{reduced,speaking});return;}
     if(analysisEnvironment(w)){this.reaction=reaction;drawAnalysisEnvironment(this,w,a,{reduced});this.companion(w,a,{reduced,speaking});return;}
-    this.reaction=reaction;if(openingEnvironment(w)){drawOpeningRoom(this,w,a,{reduced,speaking});this.companion(w,a,{reduced,speaking});return;}if(w.room==='relay'){drawWorkshop(this,w,a,{reduced,speaking});this.companion(w,a,{reduced,speaking});return;}if(extendedGarden(w)){drawGarden(this,w,a,{reduced,speaking});this.companion(w,a,{reduced,speaking});return;}this.canvas.dataset.cameraX="0";this.canvas.dataset.worldX=a.actor.x.toFixed(3);this.canvas.dataset.worldWidth="480";const c=this.ctx,t=a.time;this.image(w.room,0,0,480,270);
+    this.reaction=reaction;if(openingEnvironment(w)){drawOpeningRoom(this,w,a,{reduced,speaking});this.companion(w,a,{reduced,speaking});return;}if(w.room==='relay'){drawWorkshop(this,w,a,{reduced,speaking});this.companion(w,a,{reduced,speaking});return;}if(extendedGarden(w)){const shake=gardenImpactOffset(a,reduced);this.ctx.save();this.ctx.translate(shake.x,shake.y);drawGarden(this,w,a,{reduced,speaking});this.companion(w,a,{reduced,speaking});this.ctx.restore();this.canvas.dataset.gardenShake=String(Math.hypot(shake.x,shake.y));return;}this.canvas.dataset.environment=w.room;this.canvas.dataset.cameraX="0";this.canvas.dataset.worldX=a.actor.x.toFixed(3);this.canvas.dataset.worldWidth="480";const c=this.ctx,t=a.time;this.image(w.room,0,0,480,270);
     if(CAMPAIGN_ROOMS[w.room])drawCampaign(this,w,a,{reduced,speaking});
     else if(w.room==='engine'){
       this.image('enginePipes',0,0);this.lantern(18,39,t,0,reduced);this.lantern(343,39,t,5.6,reduced);this.image('toolbox',23,177);this.image('vent',73,82);

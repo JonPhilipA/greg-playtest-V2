@@ -43,7 +43,8 @@ export function ensureAutomaticSupply(w,transactionId){
  w.foundation.curriculum.catchUp.fabrication={required:false,missing:[],grantsEntitlement:true};
  validateFabrication(w);return {activated:true};
 }
-export const usesFabricatedInventory=(w,id)=>fabricatorActive(w)&&!!REPAIRS[id]&&!firstEight.includes(id)&&id!=='sensordiff'&&(isEarly(w)||w.circuits[id]?.nodes.some(n=>n.fabricatedId));
+const fabricatedGraph=(w,id)=>id==='memory.dff'?w.foundation.dataInspector.dffConstruction?.graph:w.circuits[id];
+export const usesFabricatedInventory=(w,id)=>fabricatorActive(w)&&(id==='memory.dff'||!!REPAIRS[id])&&!firstEight.includes(id)&&id!=='sensordiff'&&(id==='memory.dff'||isEarly(w)||w.circuits[id]?.nodes.some(n=>n.fabricatedId));
 export const fabricatedAvailable=(w,type)=>Object.values(w.foundation.fabrication?.instances||{}).filter(g=>g.owner.kind==='bag'&&(!type||g.componentType===type));
 export function validateFabrication(w){
  const f=w.foundation.fabrication;if(f?.version===undefined)return true;demand(f.version===1,'Unsupported fabrication inventory version.');
@@ -58,12 +59,12 @@ export function validateFabrication(w){
   demand(['bag','draft','installed'].includes(o.kind),'Unknown manufactured owner.');
   demand(Object.keys(o).length===(o.kind==='bag'?1:o.kind==='draft'?3:4),'Conflicting manufactured ownership fields.');
   if(o.kind!=='bag'){
-   const key=o.puzzleId+':'+o.nodeId,node=w.circuits[o.puzzleId]?.nodes.find(n=>n.id===o.nodeId);
+   const key=o.puzzleId+':'+o.nodeId,node=fabricatedGraph(w,o.puzzleId)?.nodes.find(n=>n.id===o.nodeId);
    demand(!claims.has(key)&&!firstEight.includes(o.puzzleId)&&node?.fabricatedId===id&&node.type===g.componentType,'Manufactured ownership/graph mismatch.');claims.add(key);
-   if(o.kind==='installed')demand(w.machines[o.puzzleId]?.certified&&w.foundation.applications[o.puzzleId]?.transactionId===o.transactionId,'Manufactured installation has no valid certificate.');
+   if(o.kind==='installed')demand(o.puzzleId==='memory.dff'?w.foundation.dataInspector.dff?.engaged&&w.foundation.dataInspector.dff?.completion?.transactionId===o.transactionId:w.machines[o.puzzleId]?.certified&&w.foundation.applications[o.puzzleId]?.transactionId===o.transactionId,'Manufactured installation has no valid certificate.');
   }
  }
- for(const [puzzleId,c]of Object.entries(w.circuits))for(const node of c.nodes.filter(n=>n.fabricatedId)){const g=f.instances[node.fabricatedId];demand(g&&g.owner.kind!=='bag'&&g.owner.puzzleId===puzzleId&&g.owner.nodeId===node.id&&g.componentType===node.type,'Foreign manufactured circuit claim.');}
+ for(const [puzzleId,c]of [...Object.entries(w.circuits),...(fabricatedGraph(w,'memory.dff')?[['memory.dff',fabricatedGraph(w,'memory.dff')]]:[])])for(const node of c.nodes.filter(n=>n.fabricatedId)){const g=f.instances[node.fabricatedId];demand(g&&g.owner.kind!=='bag'&&g.owner.puzzleId===puzzleId&&g.owner.nodeId===node.id&&g.componentType===node.type,'Foreign manufactured circuit claim.');}
  const batches=new Set();for(const [key,r]of Object.entries(f.receipts)){demand(/^[\w.:-]{1,100}$/.test(key)&&r&&typeof r.transactionId==='string'&&FABRICATION_TYPES.includes(r.type)&&Array.isArray(r.ids)&&r.ids.length>0&&r.ids.every(id=>f.instances[id]?.componentType===r.type&&f.instances[id].transactionId===r.transactionId),'Invalid fabrication receipt.');for(const id of r.ids){demand(!batches.has(id),'A manufactured instance belongs to two batches.');batches.add(id);}}
  demand(batches.size===f.serial,'A manufactured instance has no production receipt.');
  return true;
@@ -86,16 +87,16 @@ export function fabricationCommand(w,c,transactionId){
  const ids=[];for(let i=0;i<c.quantity;i++){const id='fabricated.'+(++f.serial);f.instances[id]={id,componentType:c.componentType,source:'workshop.fabricator',transactionId,owner:{kind:'bag'}};ids.push(id);}
  f.receipts[c.requestId]={type:c.componentType,ids,transactionId};validateFabrication(w);return {created:ids,componentType:c.componentType};
 }
-export function reconcileFabricatedEdit(w,id,graph,transactionId){
+export function reconcileFabricatedEdit(w,id,graph,transactionId,{activity=false,before=w.circuits[id],allowed=REPAIRS[id]?.gates}={}){
  if(isEarly(w)&&id==='sensordiff'&&w.foundation.curriculum.xorUseVersion!==1){validateComparator(graph);demand(!w.machines[id].certified||functionalSignature(w.circuits[id])===functionalSignature(graph),'Installed comparator routing is protected.');return;}
- if(!usesFabricatedInventory(w,id))return;
- validateFabrication(w);const before=w.circuits[id],f=w.foundation.fabrication,changed=functionalSignature(before)!==functionalSignature(graph);
- demand(!w.machines[id].certified||!changed,'Installed manufactured hardware is protected. You may move it without changing its wiring.');
+ if(!(activity?fabricatorActive(w):usesFabricatedInventory(w,id)))return;
+ validateFabrication(w);const f=w.foundation.fabrication,changed=functionalSignature(before)!==functionalSignature(graph);
+ demand(!w.machines[id]?.certified||!changed,'Installed manufactured hardware is protected. You may move it without changing its wiring.');
  for(const old of before.nodes.filter(n=>n.fabricatedId))if(!graph.nodes.some(n=>n.id===old.id)){const g=f.instances[old.fabricatedId];demand(g.owner.kind==='draft','Installed manufactured hardware cannot be returned.');g.owner={kind:'bag'};}
  for(const node of graph.nodes.filter(n=>!n.fixed&&!n.rippleRole)){
   const old=before.nodes.find(n=>n.id===node.id);
   if(old){demand(node.fabricatedId===old.fabricatedId&&node.type===old.type,'A manufactured module cannot change identity or type.');continue;}
-  demand(!node.fabricatedId&&!node.instanceId&&!node.faulty&&!node.heritageProp&&REPAIRS[id].gates.includes(node.type),'New fabricated module metadata is invalid.');
+  demand(!node.fabricatedId&&!node.instanceId&&!node.faulty&&!node.heritageProp&&allowed.includes(node.type),'New fabricated module metadata is invalid.');
   let g=fabricatedAvailable(w,node.type)[0];
   if(!g&&automaticallySupplied(w,node.type)){
    demand(typeof transactionId==='string'&&f.serial<16384,'The manufactured identity ledger needs recovery.');
@@ -107,7 +108,7 @@ export function reconcileFabricatedEdit(w,id,graph,transactionId){
 }
 export function installFabricated(w,id,transactionId){
  if(!usesFabricatedInventory(w,id))return;
- for(const node of w.circuits[id].nodes.filter(n=>n.fabricatedId)){const g=w.foundation.fabrication.instances[node.fabricatedId];demand(g?.owner.kind==='draft'||g?.owner.kind==='installed','The manufactured module is not reserved.');g.owner={kind:'installed',puzzleId:id,nodeId:node.id,transactionId};}
+ for(const node of fabricatedGraph(w,id).nodes.filter(n=>n.fabricatedId)){const g=w.foundation.fabrication.instances[node.fabricatedId];demand(g?.owner.kind==='draft'||g?.owner.kind==='installed','The manufactured module is not reserved.');g.owner={kind:'installed',puzzleId:id,nodeId:node.id,transactionId};}
  validateFabrication(w);
 }
 export function restoreFabrication(w){

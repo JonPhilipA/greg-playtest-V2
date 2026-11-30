@@ -1,3 +1,4 @@
+import {ACTIVITY_COPY,PUZZLE_COPY} from './dialogue-copy.js';
 import {gardenExitPhase} from './garden-exit.js';
 import {GALLERY_IDS,initializeGallery,validateComparator} from './gallery-puzzles.js';
 import {validatePilotBindings} from './inventory-gameplay.js';
@@ -10,31 +11,18 @@ import {functionalSignature} from './circuit-revision.js';
 import {reduceInventory,retireScrubberHardware,FINITE_PICKUPS,validateInventory} from './inventory.js';
 import {recognizeConstruction} from './components.js';
 
-export const DEMORGAN_HINTS=Object.freeze([
- 'The original controller only activates when neither inhibit signal is present. What must each input look like before an AND gate could reproduce that behavior?',
- 'Try reversing the two inputs individually before combining them.',
- 'Connect TOXIC and SERVICE to separate NOT gates. Feed both inverted signals into AND, then connect AND to SCRUB.'
-]);
+export const DEMORGAN_HINTS=Object.freeze([1,2,3].map(i=>ACTIVITY_COPY.demorgan['Hint '+i]));
 export const DEMORGAN_IDENTITY='NOT (A OR B) = (NOT A) AND (NOT B)';
 export const DEMORGAN_COUNTERPART='NOT(A AND B) = NOT(A) OR NOT(B)';
-export const SCRUBBER_PARTS_MESSAGES=Object.freeze([
- "Well, that's inconvenient. These aren't the same components that broke.",
- "We have two NOT gates and an AND gate, but the original circuit used an OR and a NOT.",
- "I bet there's a way to make these do the exact same thing. I just can't remember how..."
-]);
+export const SCRUBBER_PARTS_MESSAGES=Object.freeze([ACTIVITY_COPY.demorgan.Problem,ACTIVITY_COPY.demorgan['Available parts'],ACTIVITY_COPY.demorgan.Prompt]);
 export const DEMORGAN_INTRO_MESSAGES=SCRUBBER_PARTS_MESSAGES;
-export const DEMORGAN_COMPLETION_MESSAGES=Object.freeze([
- "Oh! It's coming back to me. That's De Morgan's Law!",
- "It says that NOT (A OR B) is the same as (NOT A) AND (NOT B).",
- "So instead of combining the warnings with OR and then inverting the result, we inverted each warning first and combined them with AND.",
- "Different components. Same behavior. Nice work!"
-]);
+export const DEMORGAN_COMPLETION_MESSAGES=Object.freeze([ACTIVITY_COPY.demorgan['After repair'],ACTIVITY_COPY.demorgan.Discovery,ACTIVITY_COPY.demorgan.Transition]);
 const requireThat=(ok,text)=>{if(!ok)throw Error(text);};
 export function panelSpec(w,id){
  const base=REPAIRS[id];if(!isEarly(w))return base;
- if(id==='security')return {...base,problem:'Build the bulkhead interlock on the empty panel. OPEN must be 1 only when AUTH and SAFE are both 1.',hints:['Both permissions must be HIGH together. Which gate requires both inputs?','Place AND. Connect AUTH and SAFE to its left pins; connect its right output to OPEN.','AUTH comes from restored engineering power. SAFE comes from the real pressure sensor. The test switches let you check all four combinations.']};
+ if(id==='security')return {...base,problem:PUZZLE_COPY.security.intro[1],hints:['Both permissions must be HIGH together. Which gate requires both inputs?','Place AND. Connect AUTH and SAFE to its left pins; connect its right output to OPEN.','AUTH comes from restored engineering power. SAFE comes from the real pressure sensor. The test switches let you check all four combinations.']};
  if(id==='sensordiff'&&w.foundation.curriculum.xorUseVersion!==1)return {...base,gates:[],problem:'The existing XOR comparator has an extra inversion on one sensor. Remove that inversion and reconnect the original sensors.',hints:['Matching readings must keep the warning OFF; different readings must turn it ON.','Trace the extra NOT on SENSOR A. The installed comparator remains protected.','Remove the stray NOT and connect both sensors directly to the existing XOR comparator.']};
- if(id==='scrubber'&&serviceState(w)?.triggered)return {...base,title:'Scrubber controller — emergency repair',gates:['NOT','AND'],spec:'ORIGINAL FUNCTION: NOR · REPLACEMENTS: NOT ×2, AND ×1',problem:'Reproduce the original controller’s behavior using the emergency hardware.',hints:DEMORGAN_HINTS};
+ if(id==='scrubber'&&serviceState(w)?.triggered)return {...base,title:'Scrubber controller — emergency repair',gates:['NOT','AND'],spec:'ORIGINAL FUNCTION: NOR · REPLACEMENTS: NOT ×2, AND ×1',problem:ACTIVITY_COPY.demorgan.Problem,hints:DEMORGAN_HINTS};
  if(id==='scrubber')return {...base,gates:['OR','NOT'],hints:['The scrubber runs only when neither inhibit is present.','Combine both inhibits with OR, then invert the result.','Wire TOXIC and SERVICE to OR. Connect OR to NOT, then NOT to SCRUB.']};
  return base;
 }

@@ -1,3 +1,4 @@
+import {PUZZLE_COPY,ACTIVITY_COPY,sharedCopy} from './dialogue-copy.js';
 // Presentation only. Objectives describe behavior; optional hints describe approaches.
 const brief=(broken,behavior,objective,intro,constraint='',hints=[])=>({broken,behavior,objective,intro,constraint,hints});
 export const PUZZLE_EXPLANATIONS=Object.freeze({
@@ -35,7 +36,7 @@ export const PUZZLE_EXPLANATIONS=Object.freeze({
  'service.scrubber.demorgan':brief('The original circuit activated the scrubber only when neither warning was active.','', 'RECREATE THE ORIGINAL SCRUBBER BEHAVIOR USING THE AVAILABLE COMPONENTS.','The original circuit activated the scrubber only when neither warning was active.','ORIGINAL SCRUBBER BEHAVIOR'),
 });
 export const STAGE_EXPLANATIONS=Object.freeze({
- 'cryo_signed:speed':brief('The motor instrument reports a negative RPM value.','Its speed must be nonnegative, within 0–255 RPM; the raw bits stay fixed.','CONFIGURE THE DECODER TO PRODUCE A VALID MOTOR-SPEED READING.',"A negative motor speed? Check this instrument's interpretation of the same byte.",'SPEED RANGE: 0–255 RPM'),
+ 'cryo_signed:speed':brief('The motor instrument reports a negative RPM value.','Its speed must be nonnegative, within 0–255 RPM; the raw bits stay fixed.','CONFIGURE THE DECODER TO PRODUCE A VALID MOTOR-SPEED READING.',"A negative motor speed? Check this instrument's interpretation of its own sensor byte.",'SPEED RANGE: 0–255 RPM'),
  'firewall:set':brief('The warning writer clears unrelated status bits.','Set the Cooling warning while retaining all other status positions.','ACTIVATE THE COOLING WARNING WITHOUT CLEARING EXISTING WARNINGS.','Now set the Cooling warning. Keep every unrelated status bit exactly as it was.','TARGET FLAG: COOLING'),
  'adc_precision:encoding':brief('A received character code has not been identified.','Read 01001111 as an ASCII character before repairing the message.','IDENTIFY THE CHARACTER REPRESENTED BY THE RECEIVED BINARY CODE.','First identify the received character code. The byte inspector and ASCII reference are working.','INSPECT CHARACTER DATA'),
  'signed:explore':{objective:'EXPLORE HOW THE LEFTMOST BIT AFFECTS SIGNED VALUES.'},
@@ -47,25 +48,28 @@ export function puzzleBrief(id,w=null,stage=null){
  if(id==='sensordiff'&&w?.foundation?.earlyCurriculum&&w.foundation.curriculum.xorUseVersion!==1)return brief('The existing disagreement monitor has an extra inversion on one sensor.','Warn for 01 or 10; keep the warning OFF for 00 or 11.','ACTIVATE THE WARNING WHEN SENSOR A AND SENSOR B ARE DIFFERENT.','Keep the installed XOR comparator. Remove the stray NOT and reconnect the two original sensors.','WARNING: 01 OR 10');
  if(id==='scrubber'&&w?.foundation?.services?.['service.scrubber.demorgan']?.triggered){const service=w.foundation.services['service.scrubber.demorgan'];if(!service.drawerCollected)return brief('The original circuit activated the scrubber only when neither warning was active.','','COLLECT EMERGENCY COMPONENTS TO REPAIR THE SCRUBBER.','Collect the emergency components directly from this panel.','EMERGENCY COMPONENTS REQUIRED');id='service.scrubber.demorgan';}
  if(id==='firewall'&&w?.circuits?.firewall&&!w.circuits.firewall.configuration)return brief('Two inverted controllers are damaged.','Restore both required inverted functions using the available elementary gates.','RESTORE THE TWO REQUIRED INVERTED OUTPUT FUNCTIONS.','Both controllers report the opposite behavior. Recreate their specified outputs with the available elementary parts.');
- if(id==='alu'&&w&&!w.foundation?.earlyCurriculum)return brief('The flight ALU selects the wrong datapath.','MODE 0 must add modulo 16; MODE 1 must produce bitwise XOR.','MAKE MODE SELECT THE REQUIRED ADDITION OR BITWISE XOR RESULT.','This older ALU has two operations. Zero selects addition; one selects bitwise XOR. Check every input value.');
- return STAGE_EXPLANATIONS[id+':'+stage]||PUZZLE_EXPLANATIONS[id]||null;
+ if(id==='alu'&&w&&!w.foundation?.earlyCurriculum)return brief(PUZZLE_COPY.alu.intro[0],'MODE 0 must add modulo 16; MODE 1 must produce bitwise XOR.','MAKE MODE SELECT THE REQUIRED ADDITION OR BITWISE XOR RESULT.','This older ALU has two operations. Zero selects addition; one selects bitwise XOR. Check every input value.');
+ if(id==='adc_precision'){const c=ACTIVITY_COPY.ascii,base=STAGE_EXPLANATIONS[id+':'+stage]||PUZZLE_EXPLANATIONS[id];return {...base,broken:c['Dialogue 1'],behavior:stage==='buffer'?c['Repair instruction']:c['Dialogue 2'],intro:c['Dialogue 2'],hints:[1,2,3].map(i=>c['Hint '+i])};}
+ const base=STAGE_EXPLANATIONS[id+':'+stage]||PUZZLE_EXPLANATIONS[id]||null,c=PUZZLE_COPY[id];if(!base||!c)return base;
+ const speed=id==='cryo_signed'&&stage==='speed';return {...base,broken:speed?c.other['Stage B transition']:c.intro[0],behavior:speed?c.other['Stage B instruction']:c.intro[1]||base.behavior,intro:speed?c.other['Stage B instruction']:c.intro[1]||c.intro[0],hints:c.hints.length?c.hints:base.hints,...(id==='pressure_width'?{objective:'STORE EVERY READING FROM 0–300 kPa USING THE FEWEST BITS.'}:{})};
 }
 export const puzzleIntroKey=(id,w)=>'problem-'+(id==='pressure_width'?'pressure_width-unified-v1':id==='scrubber'&&w?.foundation?.services?.['service.scrubber.demorgan']?.triggered?'service.scrubber.demorgan':id==='addsub'?'addsub-subtractor-v1':id==='float_nav'?'float_nav-alu-v1':id);
 export function puzzleFailure(id,row){
  if(!row)return '';const i=row.inputs||{},a=row.actual||{},e=row.expected||{},value=Object.values(a)[0],expected=Object.values(e)[0];
  if(id==='log_overflow'&&(value===null||value===undefined))return 'The calculated result cannot be represented in the selected signed storage type.';
- if(value===null||value===undefined)return 'A required output has no valid signal. Check for missing connections or damaged hardware.';
+ if(value===null||value===undefined)return sharedCopy('If a wire is missing');
  if(id==='alarm')return value===1?'The alarm turned on when neither hazard sensor detected danger.':'The alarm stayed OFF while a hazard sensor reported danger.';
  if(id==='scrubber')return value===1?'The scrubber enabled while a warning was active.':'The scrubber stayed disabled when both warning signals were clear.';
  if(id==='safetycutoff')return value===0?'The inhibit cleared without both required conditions.':'Both conditions were active, but the inhibit did not clear.';
  if(id==='security')return value===1?'The bulkhead opened without both safety permissions.':'Both test permissions were present, but the bulkhead stayed closed.';
  if(id==='hull'){const reports=Object.values(i).filter(v=>v===1).length;return value===1?'The hull alarm activated with '+(reports===0?'no sensors':'only one sensor')+' reporting damage.':'The hull alarm stayed OFF with '+reports+' sensors reporting damage.';}
  if(id==='sensordiff'||id==='xorfab')return value===1?'The disagreement warning lit while the sensor values matched.':'The sensor values differed, but the disagreement warning stayed OFF.';
- if(id==='pressure_width'){if(value!==expected)return 'The register did not retain '+i.pressure+' kPa; it stored '+value+'.';if(Number.isInteger(a.width)&&2**a.width-1<300)return 'The selected register cannot store 300 kPa. This reading fits, but the full required range exceeds its capacity.';return 'The readings fit, but this width uses more capacity than the minimum specification.';}
- if(id==='cryo_signed')return i.channel==='speed'?'The motor reading falls outside its nonnegative speed range.':'The temperature interpretation falls outside the chamber’s operating range.';
+ if(id==='pressure_width'){if(value!==expected)return 'The register did not retain '+i.pressure+' kPa; it stored '+value+'.';if(Number.isInteger(a.width)&&2**a.width-1<300)return 'The selected register cannot store 300 kPa. This reading fits, but the full required range exceeds its capacity.';return PUZZLE_COPY.pressure_width.other['If width is sufficient but not minimal'];}
+ if(id==='cryo_signed')return PUZZLE_COPY.cryo_signed.other.Incorrect;
  if(id==='firewall'&&i.operation===undefined)return 'An inverted controller output did not match its required behavior.';
  if(id==='firewall')return i.operation==='set'?'The warning write did not preserve the required status bits.':'The mask retained the wrong warning positions or discarded a required warning.';
  if(id==='adc_precision')return i.stage==='encoding'||row.label?.includes('ASCII')?'The recognized character does not match the received binary code.':'The buffer does not end at the intended message GO, or an unrelated byte was changed.';
+ if(id==='memory')return PUZZLE_COPY.memory.other.Incorrect;
  if(id==='log_overflow')return value!==expected?'The calculation is '+expected+', but storage '+(value===null?'cannot represent it.':'changed it to '+value+'.'):'The values fit, but the selected type does not meet the required smallest unsigned storage range.';
- return 'For this input combination, the system produced '+value+' instead of the required '+expected+'.';
+ return 'For '+Object.entries(i).map(([k,v])=>k+' = '+v).join(', ')+', the output should be '+expected+', but the circuit produced '+value+'.';
 }

@@ -9,7 +9,7 @@ import {galleryEnabled} from './curriculum-profile.js';
 import {createCircuit} from './puzzles.js';
 import {functionalSignature} from './circuit-revision.js';
 import {testCircuit} from './validator.js';
-import {CONVERTER_ID,converterCircuit,validateConverter} from './twos-complement.js';
+import {CONVERTER_ID,converterCircuit,validateConverter,completedConverter,migrateConverter} from './twos-complement.js';
 export const ARITHMETIC_IDS=Object.freeze(['navbits','trajectory','ripple_adder',CONVERTER_ID,'addsub','float_nav']);
 export {SUBTRACTOR_SPEC as ADDSUB_SPEC} from './subtractor.js';
 
@@ -37,7 +37,7 @@ export function initializeArithmetic(w,specs,saved=null){
  // beyond this new lesson are grandfathered; the converter earns no retroactive money.
  const beyond=!previous&&saved&&(saved.machines?.addsub?.certified||saved.discovered?.some(r=>['navigation','reactor','bridge'].includes(r)));
  if(beyond&&!saved.circuits?.[CONVERTER_ID]){
-  w.circuits[CONVERTER_ID]=converterCircuit();w.circuits[CONVERTER_ID].configuration={stage:2,step:'complete',bits:14,proofs:[13,11,14]};
+  w.circuits[CONVERTER_ID]=converterCircuit();w.circuits[CONVERTER_ID].configuration=completedConverter();
   w.machines[CONVERTER_ID].certified=true;f.curriculum.completed[CONVERTER_ID]=true;
   f.curriculum.arithmeticGrandfathered={puzzleId:CONVERTER_ID,reason:'campaign-already-beyond-arithmetic',rewards:false};
  }
@@ -56,6 +56,13 @@ export function initializeArithmetic(w,specs,saved=null){
  }
  validateAluShape(w.circuits.float_nav);
  if(!legacyAddsub(w.circuits.addsub))validateSubtractorShape(w.circuits.addsub);
+ const legacyConverter=w.circuits[CONVERTER_ID].configuration;
+ if(legacyConverter.version===undefined){
+  const converted=migrateConverter(legacyConverter);
+  f.curriculum.archives['p18:three-conversions-v1']??={graph:structuredClone(w.circuits[CONVERTER_ID]),readOnly:true,retired:true};
+  w.circuits[CONVERTER_ID].configuration=converted;const meta=f.circuits[CONVERTER_ID];meta.functionalRevision++;meta.signature=functionalSignature(w.circuits[CONVERTER_ID]);delete f.tested[CONVERTER_ID];delete f.diagnostics[CONVERTER_ID];
+  if(saved?.machines?.[CONVERTER_ID]?.certified&&converted.step==='complete'){w.machines[CONVERTER_ID].certified=true;f.curriculum.completed[CONVERTER_ID]=true;}
+ }
  validateConverter(w.circuits[CONVERTER_ID].configuration);if(legacyRipple(w.circuits.ripple_adder))validateLegacyRippleShape(w.circuits.ripple_adder);else validateRippleShape(w.circuits.ripple_adder);
  // Historical identities, never display numbers. Existing receipts and completed Full Adders stay intact.
  if(saved&&previous!==2){

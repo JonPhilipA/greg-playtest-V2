@@ -1,4 +1,5 @@
 import {DOOR_CENTERS,doorBounds,doorHotspot,analysisDoorCenter,floorSurface,DOOR_HEIGHT} from './room-door-layout.js';
+import {finalRoomEnvironment} from './final-rooms.js';
 import {workstationHotspots,sceneWorkstation,sceneWorkstations} from './scene-workstations.js';
 import {puzzleAvailability} from './progression.js';
 import {equipmentCondition,EQUIPMENT_LABELS} from './equipment-condition.js';
@@ -20,7 +21,7 @@ import {isInventoryPilot,PICKUP_LOCATIONS,pickupAvailability} from './inventory-
 export function roomHotspots(w,pose){
   if(!corePowered(w))return [{...CORE_SWITCH}];
   const environment=analysisEnvironment(w);
-  const entries=workstationHotspots(w)??developmentEnvironment(w)?.hotspots??authoredHotspots(w);
+  const entries=finalRoomEnvironment(w)?.hotspots.filter(h=>h.id!=='dff-blueprint'||!w.foundation.blueprints.acquired['bp.dff'])??workstationHotspots(w)??developmentEnvironment(w)?.hotspots??authoredHotspots(w);
   const backIds=['back','preview-entrance'];
   const forwardIds=['forward','preview-exit','gallery-exit'];
   return [...entries.filter(h=>h.id===CORE_SWITCH_ID||(h.id!=='greg'&&!h.id.startsWith('greg-'))).map(h=>{

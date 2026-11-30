@@ -1,5 +1,5 @@
 import {DOOR_CENTERS} from './room-door-layout.js';
-import {campaignRoute,isEarly,serviceState,splitGallery} from './curriculum-profile.js';
+import {campaignRoute,isEarly,serviceState,splitGallery,roomConnections} from './curriculum-profile.js';
 import {CAMPAIGN_ROOMS,CAMPAIGN_REPAIRS,CAMPAIGN_ORDER,campaignRecord,serviceSlots,nandPhase,nandDoors} from './campaign.js';
 import {machineInputs} from './world.js';
 
@@ -12,8 +12,8 @@ export function drawCampaign(r,w,a,{reduced=false,speaking=false}={}){
   const outputs=id=>w.machines[id]?.outputs||{},value=(id,key)=>outputs(id)[key]??0;
   if(powered){r.lantern(46,37,t,1.2+CAMPAIGN_ORDER.indexOf(w.room),reduced);r.lantern(351,37,t,8.5,reduced);}
   const route=campaignRoute(w),roomIndex=route.indexOf(w.room);
-  const names={engine:'ENGINEERING',corridor:'MAINTENANCE',life:'GARDEN',relay:'NAND WORKSHOP',sensors:'LISTENING GALLERY',computation:'COMPUTATION LAB',navigation:'CHART ROOM',reactor:'REACTOR CORE',bridge:'COMMAND BRIDGE'};
-  r.shipDoor(DOOR_CENTERS.compactBack,{amount:isNand?a.nandBackDoor:1,released:isNand?!!doors.back:true,label:names[route[roomIndex-1]]||'BACK'});
+  const names={engine:'ENGINEERING',corridor:'MAINTENANCE',life:'GARDEN',relay:'NAND WORKSHOP',sensors:'LISTENING GALLERY',computation:'COMPUTATION LAB',memorycore:'MEMORY CORE',flightdeck:'FLIGHT DECK',navigation:'CHART ROOM',reactor:'REACTOR CORE',bridge:'COMMAND BRIDGE'};
+  r.shipDoor(DOOR_CENTERS.compactBack,{amount:isNand?a.nandBackDoor:1,released:isNand?!!doors.back:true,label:names[roomConnections(w).back]||'BACK'});
   if(w.room==='life')r.image('gardenRack',116,60,105,39);
   else if(w.room==='navigation'||w.room==='bridge')r.image('viewPort',116,58,112,46.5);
   else{

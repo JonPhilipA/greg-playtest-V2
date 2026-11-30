@@ -18,7 +18,7 @@
 
 /* This first-time comparison reuses the existing centered conversation and portrait. */
 .signed-intro-overlay{position:absolute;inset:0;z-index:8;display:grid;place-items:center;padding:14px;background:#07132366}
-.game .paper-window.centered-conversation.signed-intro-dialog{background:linear-gradient(135deg,#243d51,#152a3c);color:#f0e2bf;border-color:#b89a61;overflow:hidden;width:min(840px,94%);max-height:96%;padding:clamp(18px,2.6cqw,36px)}
-.game .signed-intro-dialog .kicker{color:#bccee0}.game .signed-intro-dialog h2{color:#f5dca7;margin:.5em 0}.game .signed-intro-dialog .opening-intro-speaker p{color:#eef0e8;font-size:clamp(16px,1.6cqw,23px);line-height:1.5}.game .signed-intro-dialog .window-actions{margin-top:20px}.game .signed-intro-dialog .close-window{background:#273f52;color:#e9d5ab}
 .signed-binary-console .signed-switch-guidance{outline:2px solid #dfbc73;outline-offset:5px;box-shadow:0 0 15px #d8b25c44;border-radius:9px}
-@media(max-height:480px){.game .paper-window.centered-conversation.signed-intro-dialog{padding:14px 20px}.game .signed-intro-dialog h2{font-size:21px;margin:4px 0 12px}.game .signed-intro-dialog .opening-intro-speaker p{font-size:16px}.game .signed-intro-dialog .window-actions{margin-top:14px}}
+
+/* The mandatory P11 handoff uses the shared white equipment conversation. */
+.decoder-transition-overlay{position:absolute;inset:0;z-index:8;display:grid;place-items:center;padding:14px;background:#07132388;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}

@@ -1,14 +1,33 @@
+import {PUZZLE_COPY} from './dialogue-copy.js';
 import './arithmetic-modules.js';
 import {evaluate,validate} from './simulator.js';
 import {rippleInputs,rippleWord,RIPPLE_SPEC} from './ripple-adder.js';
 export const ALU_ID='float_nav'; // Stable P20 save/reward identity; display numbers are not save keys.
 export const aluInputs=(A=5,B=3,SUB=0)=>({...rippleInputs(A,B),SUB});
-export const aluSize=n=>n.panelBus?{w:0,h:0}:n.aluBit?{w:150,h:34}:n.aluModule?({ADD4C:{w:224,h:190},XOR4:{w:208,h:190},FAN4:{w:144,h:140}}[n.type]):null;
+export const ALU_PLACEMENTS=Object.freeze({XOR4:{x:430,y:250},FAN4:{x:304,y:478},ADD4C:{x:722,y:160}});
+export const ALU_REGISTERS=Object.freeze([['A',28,24],['B',28,246],['C',1008,202]]);
+/** Presentation-only reflow: circuit identities, wiring and certificates are unchanged. */
+export function arrangeAlu(c){
+ if(!c.layout?.aluFoundation)return c;
+ const reflow=c.layout.aluLayoutVersion!==2;
+ for(const [register,x,top]of ALU_REGISTERS){
+  for(let bit=0;bit<4;bit++){const n=c.nodes.find(n=>n.id===register+bit);if(n)Object.assign(n,{x:x+8,y:top+32+32*(3-bit)});}
+  const bus=c.nodes.find(n=>n.id===register+'bus');if(bus)Object.assign(bus,{x:register==='C'?x:x+212,y:top+104});
+ }
+ const sub=c.nodes.find(n=>n.id==='SUB'),zero=c.nodes.find(n=>n.id==='zero');
+ if(sub)Object.assign(sub,{x:28,y:468});
+ if(zero)Object.assign(zero,{x:136,y:27,aluCarry:true});
+ for(const n of c.nodes.filter(n=>n.aluModule))if(reflow)Object.assign(n,ALU_PLACEMENTS[n.type]);
+ c.layout={...c.layout,aluLayoutVersion:2,width:1200,height:600};return c;
+}
+export const aluSize=n=>n.aluCarry?{w:94,h:26}:n.aluBit&&n.id==='SUB'?{w:228,h:122}:n.panelBus?{w:0,h:0}:n.aluBit?{w:150,h:34}:n.aluModule?({ADD4C:{w:250,h:270},XOR4:{w:224,h:210},FAN4:{w:176,h:110}}[n.type]):null;
 export function aluPin(n,side,index){
+ if(n.aluCarry)return {x:n.x+94,y:n.y+13};
+ if(n.aluBit&&n.id==='SUB')return {x:n.x+228,y:n.y+58};
  if(n.panelBus)return {x:n.x,y:n.y};
  if(n.aluBit)return {x:n.x+(side==='outputs'?150:0),y:n.y+19};
  if(!n.aluModule)return null;const {w}=aluSize(n);
- const y=n.type==='ADD4C'?(side==='outputs'?70:[48,96,154][index]):n.type==='XOR4'?(side==='outputs'?94:[48,144][index]):70;
+ const y=n.type==='ADD4C'?(side==='outputs'?146:[62,142,226][index]):n.type==='XOR4'?(side==='outputs'?104:[68,164][index]):55;
  return {x:n.x+(side==='outputs'?w:0),y:n.y+y};
 }
 export const aluPortVisible=(n,side,index)=>(!n.aluBit||n.id==='SUB')&&(!n.panelBus||(n.panelBus==='C'?side==='inputs':side==='outputs'))&&!(n.aluModule&&n.type==='ADD4C'&&side==='outputs'&&index===1);
@@ -23,9 +42,9 @@ export function aluCircuit(){
   {id:'zero',type:'ZERO',label:'CONSTANT 0',x:575,y:580,width:1,fixed:true,rippleZero:true},
   {id:'adder',type:'ADD4C',label:'PACKAGED RIPPLE ADDER — ADD4C',x:730,y:180,equipment:true,rippleRole:true,aluModule:true});
  for(const [from,out,to,pin]of [['Abus',0,'adder',0],['Bbus',0,'adder',1],['zero',0,'adder',2],['adder',0,'Cbus',0]])wires.push({id:'initial-'+wires.length,from,out,to,in:pin});
- return {configuration:{aluFoundationVersion:1},nodes,wires,layout:{ripple:true,aluFoundation:true,width:1200,height:640}};
+ return arrangeAlu({configuration:{aluFoundationVersion:1},nodes,wires,layout:{ripple:true,aluFoundation:true,width:1200,height:600}});
 }
-export function aluSolution(){const c=aluCircuit();c.nodes.push({id:'conditional',type:'XOR4',x:470,y:315,aluModule:true},{id:'control',type:'FAN4',x:290,y:420,aluModule:true});c.wires=c.wires.filter(w=>!['Bbus','zero'].includes(w.from));
+export function aluSolution(){const c=aluCircuit();c.nodes.push({id:'conditional',type:'XOR4',...ALU_PLACEMENTS.XOR4,aluModule:true},{id:'control',type:'FAN4',...ALU_PLACEMENTS.FAN4,aluModule:true});c.wires=c.wires.filter(w=>!['Bbus','zero'].includes(w.from));
  for(const [from,out,to,pin]of [['Bbus',0,'conditional',0],['SUB',0,'control',0],['control',0,'conditional',1],['conditional',0,'adder',1],['SUB',0,'adder',2]])c.wires.push({id:'upgrade-'+c.wires.length,from,out,to,in:pin});return c;}
 /** Panel internals and the installed adder are equipment, not free fabricatable gates. */
 export function validateAluShape(c){
@@ -50,11 +69,11 @@ export function testAluFoundation(c){const rows=[];try{
   rows.push({inputs,expected,actual,pass:!error&&Object.keys(expected).every(k=>expected[k]===actual[k]),label:A+(SUB?' − ':' + ')+B+' (mod 16)',...(error?{error}:{})});}
  const pass=rows.every(r=>r.pass);return {pass,rows,error:pass?null:rows.find(r=>!r.pass)?.error||'Check conditional B inversion and the SUB connection to CIN in both modes.'};
  }catch(e){return {pass:false,rows,error:e.message};}}
-export const ALU_SPEC={...RIPPLE_SPEC,id:ALU_ID,room:'navigation',title:'Controllable Adder/Subtractor',short:'shared arithmetic',plate:'NAVIGATION CONTROL / P20',circuitFactory:aluCircuit,inputs:[...RIPPLE_SPEC.inputs,{id:'SUB',type:'INPUT',label:'SUB',width:1}],gates:['XOR4','FAN4'],source:aluInputs(),spec:'C = A + (B XOR {4×SUB}) + SUB (mod 16)',problem:'Upgrade the four-bit adder so SUB selects addition or subtraction.',expected:i=>{const r=(rippleWord(i,'A')+(rippleWord(i,'B')^(i.SUB?15:0))+i.SUB)&15;return Object.fromEntries([0,1,2,3].map(b=>['C'+b,(r>>b)&1]));},hints:[
+export const ALU_SPEC={...RIPPLE_SPEC,id:ALU_ID,room:'memorycore',title:'Controllable Adder/Subtractor',short:'shared arithmetic',plate:'MEMORY CORE / P20',circuitFactory:aluCircuit,inputs:[...RIPPLE_SPEC.inputs,{id:'SUB',type:'INPUT',label:'SUB',width:1}],gates:['XOR4','FAN4'],source:aluInputs(),spec:'C = A + (B XOR {4×SUB}) + SUB (mod 16)',problem:'Upgrade the four-bit adder so SUB selects addition or subtraction.',expected:i=>{const r=(rippleWord(i,'A')+(rippleWord(i,'B')^(i.SUB?15:0))+i.SUB)&15;return Object.fromEntries([0,1,2,3].map(b=>['C'+b,(r>>b)&1]));},hints:[
  'XOR can act like a controllable NOT gate. What happens when you XOR a bit with 0? What about 1?',
  'Try replacing the direct connection from B to the adder with the XOR4 module.',
  "FAN4 can send the same SUB signal to all four XOR gates. The adder's carry-in also needs that signal.",
  'Keep A → ADD4C and ADD4C → C. Connect B → XOR4 → ADD4C.B, SUB → FAN4 → XOR4.MASK, and SUB → ADD4C.CIN.'
  ],explanation:'XOR conditionally inverts B. FAN4 broadcasts SUB without changing its value. The same SUB supplies CIN, so one packaged ripple adder adds or subtracts. C retains four bits modulo 16; its signed interpretation is separate.',restored:'One arithmetic unit, two operations. ALU arithmetic foundation restored.'};
-export const ALU_INTRO=["Remember our adder and subtractor? They were almost the same circuit!","The only difference was that subtraction inverted B and started the carry-in at 1.","But a regular NOT gate always flips its input. What if we only want to flip it sometimes?","That's where XOR comes in! When one input is 0, XOR lets the other input pass through. When it's 1, XOR flips it!","So we can use one switch to tell our adder whether to add or subtract. Let's upgrade it!"];
-export const ALU_COMPLETE=["Nice! Now one circuit can add AND subtract!","We didn't add a second arithmetic unit. We just changed how the existing adder receives its inputs.","That's one of the coolest things about computer hardware. A few control signals can make the same circuitry do different jobs!","And that's only the beginning of an ALU. Imagine using control signals to choose between arithmetic, logic, and even shifting bits!"];
+export const ALU_INTRO=[...PUZZLE_COPY.float_nav.intro,PUZZLE_COPY.float_nav.other['Control reference']];
+export const ALU_COMPLETE=[PUZZLE_COPY.float_nav.completion];

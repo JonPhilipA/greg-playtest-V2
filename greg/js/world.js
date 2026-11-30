@@ -1,5 +1,7 @@
 import {initializeArithmetic} from './arithmetic-curriculum.js';
 import {converterSigned} from './twos-complement.js';
+import {FINAL_ROOMS} from './final-rooms.js';
+import {COMPUTATION_WIDTH} from './computation-layout.js';
 import {migrateGalleryRooms} from './gallery-room-migration.js';
 import {initializeGallerySupply} from './inventory.js';
 import {storedInteger,boundedMessage} from './gallery-data.js';
@@ -123,7 +125,7 @@ function restoreLegacy(raw){
     w.discovered=w.discovered.filter(id=>ALL_ROOM_IDS.includes(id));if(!w.discovered.includes('engine'))w.discovered.unshift('engine');
     w.doors={engine:p.doors?.engine===true,security:false};w.sensors={...w.sensors,...p.sensors};
     w.pressure=Number.isFinite(p.pressure)?Math.max(0,Math.min(100,p.pressure)):94;
-    for(const room of ALL_ROOM_IDS)if(Number.isFinite(p.positions?.[room]))w.positions[room]=Math.max(20,Math.min(p.foundation?.opening?.version===1&&room==='engine'?620:room==='corridor'?844:room==='life'&&p.foundation?.exploration?.layoutVersion===1?1420:room==='relay'&&p.foundation?.exploration?.workshopLayoutVersion===1?1132:galleryEnabled(p)&&room==='sensors'?1420:room==='testbay'||room==='computation'?940:room==='blackbox'?844:457,p.positions[room]));
+    for(const room of ALL_ROOM_IDS)if(Number.isFinite(p.positions?.[room]))w.positions[room]=Math.max(20,Math.min(FINAL_ROOMS[room]?FINAL_ROOMS[room].width-20:p.foundation?.opening?.version===1&&room==='engine'?620:room==='corridor'?844:room==='life'&&p.foundation?.exploration?.layoutVersion===1?1420:room==='relay'&&p.foundation?.exploration?.workshopLayoutVersion===1?1132:galleryEnabled(p)&&room==='sensors'?1420:room==='computation'?COMPUTATION_WIDTH-20:room==='testbay'?940:room==='blackbox'?844:457,p.positions[room]));
     w.muted=p.muted===true;
     if(p.nandEvent?.triggered)w.nandEvent={triggered:true,failed:p.nandEvent.failed===true,elapsed:Number.isFinite(p.nandEvent.elapsed)?Math.max(0,Math.min(3,p.nandEvent.elapsed)):0,explained:p.nandEvent.explained===true};
     for(const id of Object.keys(REPAIRS)){
@@ -133,7 +135,9 @@ function restoreLegacy(raw){
       w.machineStates[id]={};for(const node of w.circuits[id].nodes.filter(n=>n.type==='DFF')){const state=p.machineStates?.[id]?.[node.id];if(state)w.machineStates[id][node.id]={q:Number(state.q===1),clock:Number(state.clock===1)};}
     }
     if(w.room==='relay'&&!w.nandEvent.triggered)w.nandEvent={triggered:true,failed:false,elapsed:0,explained:false};
-    updateWorld(w,0);if(!w.discovered.includes(w.room))w.room='engine';
+    // A valid saved location is independent of discovery history (Developer Mode
+    // teleports deliberately award no campaign entry/discovery flags).
+    updateWorld(w,0);
     if(p.ending&&flightReady(w)){const room=w.room;w.room='bridge';engageFlight(w,p.ending);w.room=room;}
     return w;
   }catch{return newWorld();}

@@ -59,3 +59,40 @@
 @container(max-width:1155px){.game .p11-completion-overlay .completion-card{padding:12px 18px;gap:5px}.game .p11-completion-overlay .completion-emblem{width:70px;height:56px}.game .p11-completion-overlay h3{font-size:22px}.game .p11-completion-overlay .completion-puzzle{font-size:15px}.game .p11-completion-overlay .completion-rewards>div{padding:5px}.game .p11-completion-overlay .completion-rewards strong{font-size:20px}.game .p11-completion-overlay .decoder-result-row{padding:5px;font-size:11px}}
 
 @container(max-width:960px){.game .p11-completion-overlay .verification-summary{padding:8px}.game .p11-completion-overlay .completion-card{padding:10px 16px;gap:4px}.game .p11-completion-overlay .completion-emblem{width:58px;height:46px}.game .p11-completion-overlay h3{font-size:20px}.game .p11-completion-overlay .completion-puzzle{font-size:14px}.game .p11-completion-overlay .completion-rewards{gap:4px}.game .p11-completion-overlay .completion-rewards>div{padding:4px}.game .p11-completion-overlay .decoder-result-row{padding:4px;gap:2px}}
+/* Shared illuminated evaluator tables: natural height, one scroll area when needed. */
+:is(.workbench,.workbench-main)>#monitor-host.truth-table-modal{position:fixed;inset:0;z-index:75;display:grid;place-items:center;padding:16px;background:#071323a8;min-width:0;min-height:0}
+.game .test-monitor.truth-table-window{position:relative;inset:auto;box-sizing:border-box;width:max-content;min-width:min(430px,100%);max-width:100%;height:auto;max-height:100%;min-height:0;padding:16px;display:flex;flex-direction:column;gap:12px;overflow:hidden;background:#1c3041;color:#e6edf5;border:2px solid #b99a64;border-radius:10px;box-shadow:0 12px 40px #030e18aa}
+.game .truth-table-window header small{color:#c2af88;font:10px/1.3 Consolas,monospace;letter-spacing:.1em}
+.game .truth-table-window h3{margin:4px 0 0;color:#ffe3a5;font:700 23px/1.2 'Trebuchet MS',Arial,sans-serif}
+.game .truth-table-window>p{max-width:66ch;font:13px/1.4 'Trebuchet MS',Arial,sans-serif;margin:0;color:#c5d4df}
+.game .truth-table-window .truth-selected{font-size:12px;color:#f0d39b}
+.game .truth-table-window .window-actions{position:static;margin:0;padding:0;background:none;justify-content:center}
+.game .truth-table-window .window-actions button{min-height:44px;padding:10px 20px;font:700 14px/1.3 'Trebuchet MS',Arial,sans-serif}
+.game .verification-window .verification-truth-view{width:max-content;height:auto;min-height:0;max-width:100%;max-height:100%;gap:12px;padding:18px}
+.game :is(.truth-table-window,.verification-truth-view) .diagnostic-table-wrap{min-width:0;min-height:0;overflow:auto;max-height:none;border:1px solid #b89b61;border-radius:7px}
+.game .evaluated-truth-table{width:100%;min-width:max-content;max-width:none;border:0;border-collapse:separate;border-spacing:0;box-shadow:none;font:600 15px/1.3 'Trebuchet MS',Arial,sans-serif}
+.game .evaluated-truth-table :is(th,td){padding:9px 18px;border:0;border-bottom:1px solid #8198ad24;text-align:center;box-shadow:none}
+.game .evaluated-truth-table thead th{position:sticky;top:0;z-index:1;background:#142638;color:#d8c395;font:700 11px/1.3 'Trebuchet MS',Arial,sans-serif;letter-spacing:.08em;padding-top:12px;padding-bottom:12px}
+.game .evaluated-truth-table th small{display:block;margin-top:4px;font:600 10px/1.2 'Trebuchet MS',Arial,sans-serif;letter-spacing:.03em;color:#95afc0}
+.game .evaluated-truth-table .truth-low{background:#203448;color:#9db1c1}
+.game .evaluated-truth-table tr[role="button"]{cursor:pointer}
+.game .evaluated-truth-table tr[role="button"]:hover{background:#2b4357}
+.game .evaluated-truth-table tr[role="button"]:focus-visible{outline:2px solid #91c9d5;outline-offset:-2px}
+.game .evaluated-truth-table tr.truth-current{background:#304b5d}
+.game .evaluated-truth-table tr.truth-current>*{background:transparent;box-shadow:none}
+.game .evaluated-truth-table tr.truth-current>*:first-child{box-shadow:inset 2px 0 #d2b379}
+.game .evaluated-truth-table .truth-output-column{border-left:1px solid #8aa5b52b;box-shadow:none}
+.game .evaluated-truth-table .truth-expected-column{border-left:1px solid #8aa5b51a}
+.game .evaluated-truth-table .truth-result-column{width:26px;padding-left:12px;padding-right:12px;border-left:1px solid #8aa5b51a}
+.game .evaluated-truth-table .truth-indicator{min-width:1em;padding:0;border:0;border-radius:0;background:none;box-shadow:none;animation:none;font:600 25px/1.15 'Trebuchet MS',Arial,sans-serif;font-variant-numeric:tabular-nums;color:#8da6ba;text-shadow:none}
+.game .evaluated-truth-table .truth-input.truth-on{background:none;box-shadow:none;color:#f2cd89;text-shadow:0 0 9px #e8b65a26}
+.game .evaluated-truth-table .truth-output.truth-on{background:none;box-shadow:none;color:#a9edf4;text-shadow:0 0 10px #79dce633}
+.game .evaluated-truth-table .truth-result{display:inline-block;padding:0;border:0;border-radius:0;background:none;box-shadow:none;font:600 19px/1 'Trebuchet MS',Arial,sans-serif}
+.game .evaluated-truth-table .truth-result.pass{background:none;color:#94d8b1}
+.game .evaluated-truth-table .truth-result.fail{background:none;color:#f29b91;box-shadow:none}
+.game .evaluated-truth-table .truth-unknown{color:#92a4b2;background:none}
+.game .evaluated-truth-table .truth-event{max-width:28ch;white-space:normal;text-align:left;font-size:12px}
+.game .truth-table-window .truth-selected:empty{display:none}
+.game .truth-table-window .diagnostic-table-wrap{flex:0 1 auto;border-color:#647e8c66}
+.game .truth-table-window>header,.game .truth-table-window>p,.game .truth-table-window .window-actions{flex:none}
+@media(max-width:650px){:is(.workbench,.workbench-main)>#monitor-host.truth-table-modal{padding:10px}.game .test-monitor.truth-table-window{padding:12px;gap:8px}.game .evaluated-truth-table :is(th,td){padding:7px 9px}}

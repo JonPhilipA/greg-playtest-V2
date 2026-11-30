@@ -9,12 +9,21 @@ export const serviceState=w=>w?.foundation?.services?.[SERVICE_ID];
 export const servicePending=w=>!!serviceState(w)?.triggered&&!serviceState(w).applied;
 export const taskId=(w,id)=>isEarly(w)&&id==='scrubber'&&serviceState(w)?.triggered?SERVICE_ID:id;
 export const editableGraph=(w,id)=>id==='scrubber'&&servicePending(w)?serviceState(w).draft:w.circuits[id];
-export const roomRepairIds=(w,room,legacy)=>isEarly(w)?room==='life'?[...legacy,'safetycutoff']:room==='navigation'&&splitGallery(w)?['float_nav']:splitGallery(w)&&GALLERY_ROOM_REPAIRS[room]?GALLERY_ROOM_REPAIRS[room]:room==='sensors'&&galleryEnabled(w)?['sensordiff','xorfab','cryo_signed','hull','pressure_width','adc_precision','log_overflow']:legacy:legacy;
+export const roomRepairIds=(w,room,legacy)=>isEarly(w)?room==='life'?[...legacy,'safetycutoff']:room==='navigation'&&splitGallery(w)?[]:splitGallery(w)&&GALLERY_ROOM_REPAIRS[room]?GALLERY_ROOM_REPAIRS[room]:room==='sensors'&&galleryEnabled(w)?['sensordiff','xorfab','cryo_signed','hull','pressure_width','adc_precision','log_overflow']:legacy:legacy;
 
 // One route adapter for the revised voyage; legacy campaigns retain their original room order.
 export const LEGACY_ROUTE=Object.freeze(['engine','corridor','life','relay','sensors','navigation','reactor','bridge']);
-export const GALLERY_ROUTE=Object.freeze(['engine','corridor','life','relay','sensors','testbay','blackbox','computation','navigation','reactor','bridge']);
+export const GALLERY_ROUTE=Object.freeze(['engine','corridor','life','relay','sensors','testbay','computation','memorycore','flightdeck']);
+export const retiredCampaignPuzzle=(w,id)=>splitGallery(w)&&['adc_precision','log_overflow'].includes(id);
 export const splitGallery=w=>galleryEnabled(w)&&w.foundation?.exploration?.galleryRoomsVersion===1;
 export const campaignRoute=w=>splitGallery(w)?GALLERY_ROUTE:LEGACY_ROUTE;
-export const GALLERY_ROOM_REPAIRS=Object.freeze({sensors:Object.freeze(['sensordiff','xorfab']),testbay:Object.freeze(['cryo_signed','hull','pressure_width']),blackbox:Object.freeze(['log_overflow']),computation:Object.freeze(['navbits','trajectory','ripple_adder','twos_complement','addsub'])});
+// The revised voyage ends at the Flight Deck; historical rooms remain save-compatible only.
+export function roomConnections(w,room=w.room){
+ const route=campaignRoute(w),index=route.indexOf(room);if(index<0)return {back:null,forward:null};
+ const base={back:route[index-1]||null,forward:route[index+1]||null};if(!splitGallery(w))return base;
+ if(room==='memorycore')return {back:'computation',forward:'flightdeck'};
+ if(room==='flightdeck')return {back:'memorycore',forward:null};
+ return base;
+}
+export const GALLERY_ROOM_REPAIRS=Object.freeze({sensors:Object.freeze(['sensordiff','xorfab']),testbay:Object.freeze(['cryo_signed','hull','pressure_width']),blackbox:Object.freeze(['log_overflow']),computation:Object.freeze(['navbits','trajectory','ripple_adder','twos_complement','addsub']),memorycore:Object.freeze(['float_nav'])});
 export const puzzleRoom=(w,id,fallback)=>splitGallery(w)&&id==='adc_precision'?'blackbox':splitGallery(w)?Object.keys(GALLERY_ROOM_REPAIRS).find(room=>GALLERY_ROOM_REPAIRS[room].includes(id))||fallback:fallback;

@@ -4,6 +4,7 @@ import {gardenExitPhase} from './garden-exit.js';
 import {drawEquipment} from './equipment-effects.js';
 import {serviceState} from './curriculum-profile.js';
 import {pickupAvailability} from './inventory-gameplay.js';
+import {GARDEN_OR_ART} from './exploration.js';
 // All live parts use exactly the same world-to-screen transform as the hotspot layer.
 export function drawGarden(r,w,a,{reduced,speaking}){
  const c=r.ctx,cam=a.cameraX||0,t=a.time,stress=a.gardenStress||0;
@@ -24,8 +25,9 @@ export function drawGarden(r,w,a,{reduced,speaking}){
  if(cam<410){r.lamp(357,128,2.2,w.machines.alarm.certified,'#8acb91');r.lamp(386,128,2.2,r.equipmentStates.alarm==='malfunctioning'&&(reduced||Math.sin(t*2.2)>-.5),'#eb6b46');}
  if(cam<940&&cam+480>500){
   r.gauge(835,69,43,w.machines.scrubber.output?25:78);
-  r.lamp(867,112,2.8,fault&&(reduced||Math.sin(t*2.7)>-.3),'#ef7147');
+  r.lamp(867,112,2.8,fault?(reduced||Math.sin(t*2.7)>-.3):!!serviceState(w)?.applied,fault?'#ef7147':'#86c994');
   if(fault){
+   c.save();c.strokeStyle='#ed7364';c.lineWidth=1.3;c.globalAlpha=reduced?.8:.6+.2*Math.sin(t*2.7);c.shadowColor='#f75d4a';c.shadowBlur=5;c.beginPath();c.roundRect(833,116,56,69,4);c.stroke();c.restore();
    c.save();c.strokeStyle='#212731';c.lineWidth=1.5;r.rect(843,149,12,10,'#806643');r.rect(861,149,12,10,'#806643');c.beginPath();c.moveTo(846,150);c.lineTo(852,155);c.lineTo(850,158);c.moveTo(863,150);c.lineTo(870,154);c.lineTo(868,158);c.stroke();c.restore();
    r.text('HARDWARE FAULT',861,188,'#ffc278',3.6,'center');
    // Existing steam sprites, a slow vent plume, and sparse electrical sputtering.
@@ -35,8 +37,8 @@ export function drawGarden(r,w,a,{reduced,speaking}){
   r.lamp(918,173,1.6,pickupAvailability(w,'garden.demorgan-kit').state==='available','#efb64e');
  }
  if(cam+480>1030){r.lamp(1174,109,3,fault?(reduced||Math.sin(t*2.7)>0):w.machines.safetycutoff?.certified,fault?'#efae45':'#8ac66c');r.lamp(1193,109,3,r.equipmentStates.safetycutoff==='malfunctioning'&&(reduced||Math.sin(t*2.2)>-.5),'#eb6b56');}
- for(const [id,x,y] of [['garden.nor-kit',846,187],['garden.cutoff-kit',1074,199]])r.lamp(x,y,1.4,pickupAvailability(w,id).state==='available','#efc476');
- if(pickupAvailability(w,'garden.or').state==='available')r.image('looseOr',322,200,13,10);
+ for(const [id,x,y] of [['garden.nor-kit',846,187],['garden.cutoff-kit',1074,182.4]])r.lamp(x,y,1.4,pickupAvailability(w,id).state==='available','#efc476');
+ if(pickupAvailability(w,'garden.or').state==='available'){const p=GARDEN_OR_ART;r.image('looseOr',p.x,p.y,p.w,p.h);}
  for(const x of [305,491,918,1295])if(x>cam-55&&x<cam+535){c.save();c.globalAlpha=fault?.35:1;r.lantern(x,35,t,x*.02,reduced);c.restore();if(fault){const pulse=reduced?.65:.48+.18*Math.sin(t*2.7+x);c.save();c.globalAlpha=pulse;const glow=c.createRadialGradient(x+6,51,3,x+6,51,68);glow.addColorStop(0,'#ee3c38aa');glow.addColorStop(1,'#ee3c3800');c.fillStyle=glow;c.fillRect(x-63,17,138,110);r.lamp(x+6,53,3.4,true,'#f15c50');c.restore();}}
  c.save();c.translate(cam,0);drawEquipment(r,w,a,{reduced});c.restore();
  const actor=a.actor;
@@ -44,6 +46,6 @@ export function drawGarden(r,w,a,{reduced,speaking}){
  r.engineer(a);
  c.restore();blend('gardenNear',-cam*(reduced?1:1.025),1600);
  r.canvas.dataset.gardenExit=exit||'compatibility';r.canvas.dataset.gardenSequence=a.gardenEmergencyPhase||'idle';r.canvas.dataset.workshopDoor=(a.gardenDoorOverride??a.campaignDoor).toFixed(3);
- r.canvas.dataset.cameraX=cam.toFixed(3);r.canvas.dataset.worldX=actor.x.toFixed(3);r.canvas.dataset.worldWidth='1440';r.canvas.dataset.scrubberSpeed=(a.scrubberSpeed||0).toFixed(3);r.canvas.dataset.gardenStress=stress.toFixed(3);r.canvas.dataset.scrubberFault=String(fault);r.canvas.dataset.gardenEmergency=String(fault);r.canvas.dataset.cameraOverride=String(!!a.cameraOverrideActive);
+ r.canvas.dataset.cameraX=cam.toFixed(3);r.canvas.dataset.worldX=actor.x.toFixed(3);r.canvas.dataset.worldWidth='1440';r.canvas.dataset.scrubberSpeed=(a.scrubberSpeed||0).toFixed(3);r.canvas.dataset.gardenStress=stress.toFixed(3);r.canvas.dataset.scrubberFault=String(fault);r.canvas.dataset.gardenEmergency=String(fault);r.canvas.dataset.scrubberIndicator=fault?'red':serviceState(w)?.applied?'green':'normal';r.canvas.dataset.cameraOverride=String(!!a.cameraOverrideActive);
 }
 

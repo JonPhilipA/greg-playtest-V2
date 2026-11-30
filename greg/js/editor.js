@@ -1,6 +1,7 @@
+import {memoryComponentSize,memoryComponentPin,memoryComponentFace} from './memory-component-art.js';
 import {arithmeticComponentSize,arithmeticPin,carrySourceSize,initialCarryFace,ARITHMETIC_PLACEMENTS,NOT4_PLACEMENT,positionInitialCarry} from './arithmetic-component-art.js';
-import {aluCircuit,aluSize,aluPin,aluPortVisible} from './alu-foundation.js';
-import {aluRegisters,aluModuleFace,aluBitFace,aluBusCable} from './alu-foundation-view.js';
+import {aluCircuit,aluSize,aluPin,aluPortVisible,arrangeAlu,ALU_PLACEMENTS} from './alu-foundation.js';
+import {aluRegisters,aluModuleFace,aluBitFace,aluBusCable,aluCarryFace} from './alu-foundation-view.js';
 import {subtractorCircuit} from './subtractor.js';
 import {rippleBitFace,rippleRegisterHousings} from './ripple-view.js';
 import {rippleCircuit} from './ripple-adder.js';
@@ -14,8 +15,8 @@ import {inputSwitchTarget,animateInputSwitch,stopInputSwitchAnimations} from './
 const NS='http://www.w3.org/2000/svg';
 export const TERMINAL_HIT_RADIUS=32,WIRE_DROP_RADIUS=38;
 export const escapeHTML=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export const size=n=>aluSize(n)||arithmeticComponentSize(n)||carrySourceSize(n)||(n.rippleBit?{w:176,h:40}:n.artStyle==='illustrated'?{w:n.fixed?176*(n.moduleScale||1):112,h:n.fixed?108*(n.moduleScale||1):n.type==='MUX4'?104:84}:({w:n.fixed?128:106,h:n.type==='MUX4'?88:68}));
-export function pinPosition(n,side,index){const alu=aluPin(n,side,index);if(alu)return alu;const arithmetic=arithmeticPin(n,side,index);if(arithmetic)return arithmetic;if(n.rippleBit)return{x:n.x+(side==='outputs'?176:0),y:n.y+22};if(n.rippleZero)return{x:n.x+size(n).w,y:n.y+size(n).h/2};const p=ports(n)[side],{w,h}=size(n);return {x:n.x+(side==='outputs'?w:0),y:n.y+(n.fixed&&n.artStyle==='illustrated'?71.5*(n.moduleScale||1):p.length===1?h/2:18+index*(h-36)/(p.length-1))};}
+export const size=n=>memoryComponentSize(n)||aluSize(n)||arithmeticComponentSize(n)||carrySourceSize(n)||(n.rippleBit?{w:176,h:40}:n.artStyle==='illustrated'?{w:n.fixed?176*(n.moduleScale||1):112,h:n.fixed?108*(n.moduleScale||1):n.type==='MUX4'?104:84}:({w:n.fixed?128:106,h:n.type==='MUX4'?88:68}));
+export function pinPosition(n,side,index){const memory=memoryComponentPin(n,side,index);if(memory)return memory;const alu=aluPin(n,side,index);if(alu)return alu;const arithmetic=arithmeticPin(n,side,index);if(arithmetic)return arithmetic;if(n.rippleBit)return{x:n.x+(side==='outputs'?176:0),y:n.y+22};if(n.rippleZero)return{x:n.x+size(n).w,y:n.y+size(n).h/2};const p=ports(n)[side],{w,h}=size(n);return {x:n.x+(side==='outputs'?w:0),y:n.y+(n.fixed&&n.artStyle==='illustrated'?71.5*(n.moduleScale||1):p.length===1?h/2:18+index*(h-36)/(p.length-1))};}
 const curve=(a,b)=>{const d=Math.max(38,Math.abs(b.x-a.x)*.38),sag=Math.min(22,Math.abs(b.x-a.x)*.055);return `M${a.x},${a.y} C${a.x+d},${a.y+sag} ${b.x-d},${b.y+sag} ${b.x},${b.y}`;};
 /** Fit a read-only circuit without changing its installed component coordinates. */
 export function fitCircuitViewport(editor){
@@ -26,6 +27,7 @@ export function fitCircuitViewport(editor){
 export class Editor {
   constructor(svg,{circuit,inputs,state,onChange,onInput,onMessage,height=540,theme='original',trashTarget=null,onSelectionChange=()=>{},art=null,wirePalette=['#dc3037'],compact=false,width=1040,workbench=false,preserveLayout=false}) {
     Object.assign(this,{svg,circuit,inputs,state,onChange,onInput,onMessage,height,theme,trashTarget,onSelectionChange,wirePalette,compact,width,workbench});this.art=art||DEFAULT_PANEL_ART;this.pending=null;this.selected=null;this.drag=null;this.wiring=null;
+    if(workbench&&circuit.layout?.aluFoundation)arrangeAlu(circuit);
     if(workbench){if(!preserveLayout&&!circuit.layout?.ripple)arrangeCircuit(circuit,width,height);this.view={x:0,y:0,width,height};
       svg.addEventListener('wheel',e=>{e.preventDefault();if(!this.drag&&!this.wiring)this.zoom(Math.exp(-e.deltaY*.0015),this.point(e));},{passive:false});
       svg.addEventListener('keydown',e=>{if(['+','=','-','0'].includes(e.key)){e.preventDefault();e.stopPropagation();if(e.key==='0')this.setView({x:0,y:0,width:this.width,height:this.height});else this.zoom(e.key==='-'?.8:1.25);}});
@@ -44,7 +46,7 @@ export class Editor {
     svg.addEventListener('pointercancel',()=>{this.cancelPan();this.cancelDrag();this.cancelWire();});
     svg.addEventListener('lostpointercapture',e=>{if(this.pan?.pointerId===e.pointerId)this.cancelPan();if(this.wiring?.pointerId===e.pointerId)this.cancelWire();if(this.drag?.pointerId===e.pointerId)this.cancelDrag();});
     svg.addEventListener('contextmenu',e=>{e.preventDefault();const id=e.target.closest('[data-node]')?.dataset.node,n=this.circuit.nodes.find(n=>n.id===id);if(n&&n.type!=='OUTPUT'){this.selected={type:'node',id:n.id};this.remove();}});
-    svg.addEventListener('keydown',e=>{if(e.key==='Escape'){const wasWiring=!!this.pending||!!this.wiring||!!this.drag;this.cancelDrag();this.cancelWire();this.selected=null;this.render();if(wasWiring){e.preventDefault();e.stopPropagation();}}if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();e.stopPropagation();const pin=e.target.closest('[data-pin]');if(pin)this.disconnectTerminal(this.pinInfo(pin));else this.remove();}if(e.key==='Enter'||e.key===' '){const pin=e.target.closest('[data-pin]'),wire=e.target.closest('[data-wire]');if(pin){e.preventDefault();this.pin(pin);}else if(wire){e.preventDefault();this.selected={type:'wire',id:wire.dataset.wire};this.render();this.onMessage('Wire selected. Press Delete to remove it.');}else if(inputSwitchTarget(e,true)){e.preventDefault();this.onInput(this.circuit.nodes.find(n=>n.id===inputSwitchTarget(e,true).dataset.toggle));}}});
+    svg.addEventListener('keydown',e=>{if(e.key==='Escape'){const wasWiring=!!this.pending||!!this.wiring||!!this.drag;this.cancelDrag();this.cancelWire();this.selected=null;this.render();if(wasWiring){e.preventDefault();e.stopPropagation();}}if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();e.stopPropagation();const pin=e.target.closest('[data-pin]');if(pin)this.disconnectTerminal(this.pinInfo(pin));else this.remove();}if(e.key==='Enter'||e.key===' '){const pin=e.target.closest('[data-pin]'),wire=e.target.closest('[data-wire]');if(pin){e.preventDefault();this.pin(pin);}else if(wire){e.preventDefault();this.selected={type:'wire',id:wire.dataset.wire};this.render();this.onMessage('Wire selected. Press Delete to remove it.');}else if(inputSwitchTarget(e,true)){e.preventDefault();if(!e.repeat)this.onInput(this.circuit.nodes.find(n=>n.id===inputSwitchTarget(e,true).dataset.toggle));}}});
     this.committedCircuit=structuredClone(this.circuit);this.render();
   }
   setView(view){const width=Math.max(this.width/3,Math.min(this.width,view.width)),height=this.height*width/this.width;this.view={x:Math.max(0,Math.min(this.width-width,view.x)),y:Math.max(0,Math.min(this.height-height,view.y)),width,height};this.svg.setAttribute('viewBox',`${this.view.x} ${this.view.y} ${width} ${height}`);}
@@ -58,7 +60,15 @@ export class Editor {
     this.setView({x:0,y:0,width:this.width,height});this.render();
   }
   point(e){const p=this.svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(this.svg.getScreenCTM().inverse());}
-  refresh(inputs,state){const before=this.values;this.inputs=inputs;this.state=state;const after=this.signals();this.changedSignals=changedWireSignals(this.circuit,before,after);this.signalUntil=(globalThis.performance?.now?.()||0)+280;this.render();}
+  refresh(inputs,state){
+    const focused=this.svg.ownerDocument?.activeElement,focusId=focused&&this.svg.contains(focused)?focused.dataset?.toggle:null,mechanical=focused?.classList?.contains('mechanical-switch');
+    const before=this.values;this.inputs=inputs;this.state=state;const after=this.signals();this.changedSignals=changedWireSignals(this.circuit,before,after);this.signalUntil=(globalThis.performance?.now?.()||0)+280;this.render();
+    const reduced=this.svg.ownerDocument?.documentElement?.dataset.reducedMotion==='true'||globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    if(this.theme==='illustrated'&&!reduced)for(const change of changedInputSwitches(this.circuit,before,after)){
+      const node=[...this.svg.querySelectorAll('[data-node]')].find(n=>n.dataset.node===change.id),knob=node?.querySelector('.switch-knob');if(knob)animateInputSwitch(knob,change.from,change.to,120,this.switchAnimations);
+    }
+    if(focusId)[...this.svg.querySelectorAll('[data-toggle]')].find(el=>el.dataset.toggle===focusId&&el.classList.contains('mechanical-switch')===mechanical)?.focus({preventScroll:true});
+  }
   beginDiagnostic(){this.cancelPan();this.cancelDrag();this.cancelWire();this.readOnly=true;this.svg.setAttribute('aria-disabled','true');}
   stopDiagnosticAnimations(){stopInputSwitchAnimations(this.switchAnimations);this.switchAnimations=new Set();}
   showDiagnosticFrame(frame){
@@ -93,7 +103,7 @@ export class Editor {
       const a=pinPosition(src,'outputs',w.out),b=pinPosition(dst,'inputs',w.in),path=curve(a,b);
       const tube=this.circuit.layout?.aluFoundation&&ports(src).outputs[w.out]?.width===4?aluBusCable(a,b,values.get(w.from)?.[w.out],curve):brass?glassConduit(path,a,b,{high:values.get(w.from)?.[w.out]>0,selected:this.selected?.id===w.id,color:this.wirePalette[this.circuit.wires.indexOf(w)%this.wirePalette.length]}):`<path d="${path}" class="wire ${values.get(w.from)?.[w.out]>0?'high':''} ${this.selected?.id===w.id?'selected':''}"/>`;
       const signal=wireSignal(this.circuit,values,w),traced=this.signalUntil>(globalThis.performance?.now?.()||0)&&this.changedSignals?.has(w.id);
-      html+=`<g data-wire="${w.id}" data-carry-active="${src.type==='FA1'&&w.out===1&&dst.type==='FA1'&&w.in===2&&signal.value===1}" data-signal="${signal.state}" class="${this.circuit.layout?.ripple?(w.bench?'bench-lead':'carry-lead'):''} signal-${signal.state} ${traced?'signal-evaluated':''} ${hints.matchedWireIds.has(w.id)?'hint-matched-wire':''}" tabindex="0" role="button" aria-label="Wire from ${escapeHTML(src.label||src.type)} to ${escapeHTML(dst.label||dst.type)} · ${signal.label}"><title>${signal.label} · Logical evaluation; no physical propagation delay</title><path d="${path}" class="wire-hit"/>${tube}${this.selected?.id===w.id?`<text class="signal-label" x="${a.x+14}" y="${a.y-17}">${signal.label}</text>`:''}</g>`;
+      html+=`<g data-wire="${w.id}" data-carry-active="${src.type==='FA1'&&w.out===1&&dst.type==='FA1'&&w.in===2&&signal.value===1}" data-signal="${signal.state}" class="${this.circuit.layout?.ripple?(w.bench?'bench-lead':'carry-lead'):''} signal-${signal.state} ${traced?'signal-evaluated':''} ${hints.matchedWireIds.has(w.id)?'hint-matched-wire':''} ${hints.incorrectWireIds.has(w.id)?'hint-incorrect-wire':''}" tabindex="0" role="button" aria-label="Wire from ${escapeHTML(src.label||src.type)} to ${escapeHTML(dst.label||dst.type)} · ${signal.label}"><title>${signal.label} · Logical evaluation; no physical propagation delay</title><path d="${path}" class="wire-hit"/>${tube}${this.selected?.id===w.id?`<text class="signal-label" x="${a.x+14}" y="${a.y-17}">${signal.label}</text>`:''}</g>`;
     }
 
     if(this.wiring){
@@ -105,9 +115,11 @@ export class Editor {
     }
     for(const n of this.circuit.nodes){
       const {w,h}=size(n),p=ports(n),value=n.faulty?null:values.get(n.id)?.[0];
-      html+=`<g transform="translate(${n.x},${n.y})" class="node ${n.equipment?'installed-equipment':''} ${n.faulty?'faulty':''} ${n.fixed?'fixed':''} ${this.diagnosticFrame&&n.type==='INPUT'?'diagnostic-input':''} ${this.diagnosticFrame&&this.diagnosticChangedNodes?.has(n.id)&&n.type!=='INPUT'?'diagnostic-evaluated-node':''} ${value>0?'high':''} ${this.selected?.id===n.id?'selected':''}" data-node="${n.id}" aria-label="${escapeHTML(n.label||n.type)} component">${brass&&!n.rippleBit&&!n.rippleZero&&!n.aluModule&&!n.panelBus?nodeHousing(n,w,h,this.art,value):''}<rect class="node-shell" x="0" y="0" width="${w}" height="${h}" rx="${brass?0:5}"/>`;
-      if(n.panelBus){}
+      html+=`<g transform="translate(${n.x},${n.y})" class="node ${hints.incorrectNodeIds.has(n.id)?'hint-incorrect-node':''} ${n.equipment?'installed-equipment':''} ${n.faulty?'faulty':''} ${n.fixed?'fixed':''} ${this.diagnosticFrame&&n.type==='INPUT'?'diagnostic-input':''} ${this.diagnosticFrame&&this.diagnosticChangedNodes?.has(n.id)&&n.type!=='INPUT'?'diagnostic-evaluated-node':''} ${value>0?'high':''} ${this.selected?.id===n.id?'selected':''}" data-node="${n.id}" aria-label="${escapeHTML(n.label||n.type)} component">${brass&&!n.rippleBit&&!n.rippleZero&&!n.aluModule&&!n.panelBus?nodeHousing(n,w,h,this.art,value):''}<rect class="node-shell" x="0" y="0" width="${w}" height="${h}" rx="${brass?0:5}"/>`;
+      if(n.memoryBlackBox||n.memoryClock)html+=memoryComponentFace(n,value);
+      else if(n.panelBus){}
       else if(n.aluModule)html+=aluModuleFace(n,values,this.circuit);
+      else if(n.aluCarry)html+=aluCarryFace(n);
       else if(n.aluBit)html+=aluBitFace(n,value);
       else if(n.rippleBit)html+=rippleBitFace(n,value);
       else if(n.rippleZero)html+=initialCarryFace(n);
@@ -126,9 +138,9 @@ export class Editor {
       for(const side of ['inputs','outputs'])p[side].forEach((port,i)=>{if(this.circuit.layout?.aluFoundation&&!aluPortVisible(n,side,i))return;
         const pos=pinPosition(n,side,i),x=pos.x-n.x,y=pos.y-n.y,pending=this.pending?.id===n.id&&this.pending?.index===i&&side==='outputs';
         const v=side==='outputs'?values.get(n.id)?.[i]:(()=>{const wire=this.circuit.wires.find(q=>q.to===n.id&&q.in===i);return wire?values.get(wire.from)?.[wire.out]:null;})();
-        if(!n.fixed&&!arithmeticComponentSize(n)&&!(n.aluModule&&n.type==='FAN4'))html+=`<text x="${side==='inputs'?9:w-9}" y="${y-5}" text-anchor="${side==='inputs'?'start':'end'}" fill="${n.type==='FA1'||n.aluModule?'#ffefc4':'#7696ae'}" font-size="${n.type==='FA1'||n.aluModule?12:8}" ${n.type==='FA1'?'style="paint-order:stroke;stroke:#24384b;stroke-width:2.5px;font-weight:bold"':''}>${port.name}</text>`;
+        if(!n.fixed&&!n.memoryBlackBox&&!arithmeticComponentSize(n)&&!n.aluModule)html+=`<text x="${side==='inputs'?9:w-9}" y="${y-5}" text-anchor="${side==='inputs'?'start':'end'}" fill="${n.type==='FA1'||n.aluModule?'#ffefc4':'#7696ae'}" font-size="${n.type==='FA1'||n.aluModule?12:8}" ${n.type==='FA1'?'style="paint-order:stroke;stroke:#24384b;stroke-width:2.5px;font-weight:bold"':''}>${port.name}</text>`;
         const connected=this.circuit.wires.some(w=>side==='inputs'?w.to===n.id&&w.in===i:w.from===n.id&&w.out===i);
-        const attrs=`class="terminal ${connected?'connected':''}" data-pin="true" data-id="${n.id}" data-side="${side}" data-index="${i}" tabindex="0" role="button" aria-label="${escapeHTML(n.label||n.type)} ${side==='inputs'?'input':'output'} ${escapeHTML(port.name)}"`;
+        const attrs=`class="terminal ${hints.missingTerminals.has(n.id+':'+side+':'+i)?'hint-missing-terminal':''} ${connected?'connected':''}" data-pin="true" data-id="${n.id}" data-side="${side}" data-index="${i}" tabindex="0" role="button" aria-label="${escapeHTML(n.label||n.type)} ${side==='inputs'?'input':'output'} ${escapeHTML(port.name)}"`;
         const compatible=this.wiring&&this.wiring.origin.side!==side&&this.wiring.origin.width===port.width;
         const hovered=this.wiring?.target?.id===n.id&&this.wiring?.target?.side===side&&this.wiring?.target?.index===i;
         const cls=`pin ${v>0?'high':''} ${pending?'pending':''} ${compatible?'wire-compatible':''} ${hovered?(this.wiring.valid?'wire-drop-target':'wire-drop-invalid'):''}`;
@@ -137,7 +149,7 @@ export class Editor {
         if(hovered)html+=`<circle cx="${x}" cy="${y}" r="11" class="pin-drop-ring ${this.wiring.valid?'':'invalid'}"/>`;
         html+=port.width===4?`<rect class="${cls}" x="${x-5}" y="${y-5}" width="10" height="10" rx="1"/>`:`<circle class="${cls}" cx="${x}" cy="${y}" r="${illustrated?7:5}"/>`;
         html+='</g>';
-      });html+='</g>';
+      });if(hints.incorrectNodeIds.has(n.id))html+=`<rect class="hint-error-frame" x="-5" y="-5" width="${w+10}" height="${h+10}" rx="7" pointer-events="none"/><text class="hint-error-label" x="${w/2}" y="-12" text-anchor="middle" pointer-events="none">REMOVE · TRASH</text>`;html+='</g>';
     }
     this.svg.innerHTML=html;
     const selected=this.selected?.type==='node'?this.circuit.nodes.find(n=>n.id===this.selected.id&&!n.fixed):null;
@@ -160,7 +172,7 @@ export class Editor {
     if(this.wiring||this.drag)return;
     const previousGateClick=this.lastGateClick;this.lastGateClick=null;this.doubleClickGate=null;
     const toggle=inputSwitchTarget(e);
-    if(toggle){const n=this.circuit.nodes.find(n=>n.id===toggle.dataset.toggle);if(n.type==='INPUT')this.onInput(n);return;}
+    if(toggle){const n=this.circuit.nodes.find(n=>n.id===toggle.dataset.toggle);if(n.type==='INPUT'){this.onInput(n);[...this.svg.querySelectorAll('[data-toggle]')].find(el=>el.dataset.toggle===n.id&&el.classList.contains('mechanical-switch')===toggle.classList.contains('mechanical-switch'))?.focus({preventScroll:true});}return;}
     const pin=this.terminalAt(e,e.target,this.theme==='illustrated'?TERMINAL_HIT_RADIUS:22);
     if(pin){
       e.preventDefault();this.pending=null;this.selected=null;
@@ -305,7 +317,7 @@ export class Editor {
     if(this.circuit.layout?.aluFoundation)this.circuit.nodes.at(-1).aluModule=true;
     if(this.theme==='illustrated'){const n=this.circuit.nodes.at(-1);this.styleNode(n);n.x=position?Math.max(250,Math.min(688,position.x-56)):360+(count%3)*145;n.y=position?Math.max(30,Math.min(this.height-104,position.y-42)):this.compact?Math.min(this.height-94,24+Math.floor(count/3)*96):102;}
     if(this.workbench){const n=this.circuit.nodes.at(-1),view=this.view||{x:0,y:0,width:this.width,height:this.height},pos=position?{x:position.x-size(n).w/2,y:position.y-size(n).h/2}:emptyGatePosition({nodes:this.circuit.nodes.slice(0,-1)},type,this.width,this.height,{x:view.x+view.width/2,y:view.y+view.height/2});Object.assign(n,pos);clampGate(n,this.width,this.height);}
-    if(this.circuit.layout?.aluFoundation&&!position)Object.assign(this.circuit.nodes.at(-1),type==='XOR4'?{x:470,y:315}:{x:290,y:420});
+    if(this.circuit.layout?.aluFoundation&&!position)Object.assign(this.circuit.nodes.at(-1),ALU_PLACEMENTS[type]);
     if(this.circuit.layout?.ripple&&!this.circuit.layout?.aluFoundation&&!position&&['FA1','NOT4'].includes(type)){const node=this.circuit.nodes.at(-1),suggestions=type==='NOT4'?[NOT4_PLACEMENT]:ARITHMETIC_PLACEMENTS;const slot=suggestions.find(p=>!this.circuit.nodes.slice(0,-1).some(other=>overlaps({...node,...p},other,8)));if(slot)Object.assign(node,slot);}
     this.selected={type:'node',id};this.changed();this.render();
   }

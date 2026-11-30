@@ -1,15 +1,23 @@
+import {DffConstructionUI} from './dff-construction-ui.js';
+import {evaluatedTruthTable} from './truth-table-view.js';
+import {FlightProgramUI} from './flight-program-ui.js';
+import {FlightLaunch} from './flight-launch.js';
+import {flightProgram,flightOperational} from './flight-program.js';
+import {completionEmblem} from './completion-visual.js';
+import {rewardBreakdown} from './credit-visual.js';
+import {memoryBlueprintMarkup} from './memory-blueprint.js';
+import {memoryRestored} from './memory-lesson.js';
 import {floorSurface} from './room-door-layout.js';
 import {ALU_COMPLETE,ALU_INTRO} from './alu-foundation.js';
 import {legacyAddsub,SUBTRACTOR_COMPLETE} from './subtractor.js';
 import {TwosComplementUI} from './twos-complement-ui.js';
 import {FullscreenDisplay} from './fullscreen.js';
-import {EngineeringManual} from './manual-ui.js';
 import {pauseMenuMarkup,settingsMarkup,menuParentDestination} from './menu-ui.js';
 import {OutfitterUI} from './outfitter-ui.js';
 import {outfitterUnlocked} from './outfitter-state.js';
 import {getPlayablePuzzle} from './puzzle-definitions.js';
 import {sceneWorkstations,sceneWorkstation,workstationObjective} from './scene-workstations.js';
-import {workbenchAction} from './workbench-controls.js';
+import {workbenchAction,workbenchTrash} from './workbench-controls.js';
 import {CircuitHintUI} from './circuit-hint-ui.js';
 import {pendingStoryConversation} from './story-milestones.js';
 import {installPopupPagination,textPages} from './popup-pages.js';
@@ -19,13 +27,16 @@ import {rippleOverflowVisual} from './ripple-view.js';
 import {ADD4C_INTRO,RIPPLE_OVERFLOW} from './ripple-adder.js';
 import {arithmeticDialogueVisual,componentLabel} from './arithmetic-presentation.js';
 import {importantDialogue,puzzleIntroduction,conversationMarkup} from './dialogue-presentation.js';
+import {gateDialogueVisual} from './gate-teaching.js';
+import {finalRoomEnvironment,FINAL_INTERACTIONS} from './final-rooms.js';
+import {PUZZLE_COPY,ACTIVITY_COPY,NARRATIVE_COPY,sharedCopy} from './dialogue-copy.js';
 import {puzzleBrief,puzzleIntroKey} from './puzzle-explanations.js';
 import {SignedBinaryUI} from './signed-binary-ui.js';
 import {signedTutorialRequired,signedTutorialSatisfied} from './signed-binary.js';
 import {GalleryDataUI} from './gallery-data-ui.js';
 import {GALLERY_DATA_IDS} from './gallery-data.js';
-import {p01Guided,p01Step,enginePartsGlow} from './p01-guide.js';
-import {paintP01Guide} from './p01-guide-ui.js';
+import {p01Guided,p01Step,enginePartsGlow,p01ManualRequired,p01ManualTest,p01ManualPassed} from './p01-guide.js';
+import {paintP01Guide,paintP01ManualTest} from './p01-guide-ui.js';
 import {OPENING_MESSAGES} from './opening-intro.js';
 import {GardenBinaryUI} from './garden-binary-ui.js';
 import {gardenDecoderComplete} from './garden-decoder.js';
@@ -33,7 +44,7 @@ import {gardenExitPhase} from './garden-exit.js';
 import {GardenEmergency} from './garden-emergency.js';
 import {isDataConsole} from './data-consoles.js';
 import {DataConsoleUI} from './data-console-ui.js';
-import {launchMode} from './launch-mode.js';
+import {launchMode,consumeNewVoyageRequest} from './launch-mode.js';
 import {createDeveloper} from './developer-bootstrap.js';
 import * as buildInfo from './build-info.js';
 import {EngineerVisualState} from './engineer-character.js';
@@ -46,7 +57,7 @@ import {CrashOpening} from './opening-sequence.js';
 import {fabricationEligible,fabricatorActive,fabricationTypes,FABRICATION_TYPES,fabricatedAvailable,manufacturedSupply,automaticallySupplied} from './fabrication.js';
 import {nextNavigationStop,navigationOrigin,navigationKey} from './navigation.js';
 import {extendedGarden,extendedEnvironment,environmentWidth,clampWorldX,pointerWorldX,visibleHotspot} from './exploration.js';
-import {isEarly,SERVICE_ID,CURRICULUM_SAVE_KEY,serviceState,servicePending,editableGraph,roomRepairIds,campaignRoute,splitGallery} from './curriculum-profile.js';
+import {isEarly,SERVICE_ID,CURRICULUM_SAVE_KEY,serviceState,servicePending,editableGraph,roomRepairIds,campaignRoute,splitGallery,roomConnections,retiredCampaignPuzzle} from './curriculum-profile.js';
 import {panelSpec,bulkheadStarterCleanup,DEMORGAN_IDENTITY,SCRUBBER_PARTS_MESSAGES,DEMORGAN_COMPLETION_MESSAGES} from './garden-service.js';
 import {damagedScrubberGraph,needsScrubberInspection} from './garden-malfunction.js';
 import {isGalleryCurriculum} from './gallery-puzzles.js';
@@ -91,18 +102,21 @@ let developer=null;
 let pilotSession=null;
 let world=previewRequested?(presentationPreview?newWorld():newCurriculum()):demoRequested?newWorld():curriculumRequested?newRevisedCurriculum():pilotRequested?newInventoryPilot():developerRequested?newWorld():loadWorld(),started=false,overlayType=null,panel=null,editor=null,pendingInteraction=null;
 if(previewRequested){initializeOpening(world,{active:!presentationPreview});if(developmentPreview)world.environmentPreview=developmentPreview;world.room=developmentEnvironment(world)?.roomId??(presentationPreview?'engine':{engine:'engine',corridor:'corridor',garden:'life',workshop:'relay'}[new URLSearchParams(location.search).get('environmentPreview')]);world.positions[world.room]=world.room==='engine'?94:70;}
-let fullscreen=null,crash=null,power=null,introPending=false,titleUnlocked=false,startHandled=false,overlayReturnFocus=null;
+let fullscreen=null,crash=null,power=null,introPending=false,titleUnlocked=false,startHandled=false,newVoyageRequested=false,overlayReturnFocus=null;
+let flightEditor=null,launchSequence=null,launchResumeSuppressed=false;
+let memoryExperiment=null;
 let dataConsole=null,gardenBinary=null,armedGuidePart=null,lastWorldGuide=null;
 let panelArt=null,practiceContext=null,presentation=null,teaching=null,gardenUI=null,diagnostic=null;
 const reactions=new GregReactions(),engineerVisual=new EngineerVisualState();
 let lineMessages=[],lineIndex=0,lineCentered=false,linePaused=false,dialogueTurn=0;
+
 let circuitHints=null;
 let scrubberModal=null;
-let creditHud=null,outfitter=null,outfitterAssets=null,menuParent=null,manual=null,manualReturn=null;
+let creditHud=null,outfitter=null,outfitterAssets=null,menuParent=null;
 let currentLine=null,lineAfter=null,lineTimer,saveTimer,hoverId=null,hintIndex=0,draggedPart=null,testResult=null;
 const repairDialogue=[];
 const audio=new Audio(),animations=new Animations();
-const gardenEmergency=new GardenEmergency({animations,warning:showGardenEmergency,slam:()=>{animations.scrubberFailureTime=0;audio.scrubberFailure((850-animations.actor.x)/480);reactions.react('surprised');engineerVisual.play('surprised',world,animations);},finished:()=>{setInert();refreshHUD();}});
+const gardenEmergency=new GardenEmergency({animations,warning:showGardenEmergency,opening:()=>audio.effect('door'),slam:()=>{animations.scrubberFailureTime=0;audio.effect('impact',{pan:.6});audio.scrubberFailure((850-animations.actor.x)/480);reactions.react('surprised');engineerVisual.play('surprised',world,animations);},finished:()=>{setInert();refreshHUD();}});
 let queuedRoom=null,queuedPickupState=null,queuedIntent=null,transitioning=false,travelEpoch=0,edgeHover=0,toastTimer,engagementNoticeTimer;
 let reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const icons={
@@ -112,7 +126,7 @@ const icons={
   mute:'<path d="M3 10h4l5-5v14l-5-5H3v-4Z M16 9l6 6 M22 9l-6 6"/>',
   menu:'<path d="M4 6h16 M4 12h16 M4 18h16"/>',
 };
-const repairTotal=()=>Object.keys(world.machines).filter(id=>!(id==='adc_precision'&&world.foundation.curriculum.arithmeticVersion>=2)).length;
+const repairTotal=()=>Object.keys(world.machines).filter(id=>!retiredCampaignPuzzle(world,id)&&!(id==='adc_precision'&&world.foundation.curriculum.arithmeticVersion>=2)).length;
 const svg=name=>`<svg viewBox="0 0 24 24" aria-hidden="true">${icons[name]}</svg>`;
 
 function present(events){
@@ -135,12 +149,12 @@ function present(events){
 }
 function hasPendingDiscovery(){return !!world.foundation.presentation.pending?.length;}
 function resumePendingDiscoveries(){
- if(previewRequested||!started||document.hidden||!corePowered(world)||power?.active||crash?.active||introPending||diagnostic?.active||presentation?.active||(overlayType&&overlayType!=='repair'))return false;
+ if(previewRequested||!started||document.hidden||!corePowered(world)||gardenEmergency.active||power?.active||crash?.active||introPending||diagnostic?.active||presentation?.active||(overlayType&&overlayType!=='repair'))return false;
  const events=[];let cleaned=false;for(const id of [...(world.foundation.presentation.pending||[])]){const event=world.foundation.presentation.history.find(e=>e.eventId===id);if(event&&(discoverySnapshot(world,event)||pickupSnapshot(world,event)))events.push(event);else if(event){dispatchCommand(world,{type:'MARK_PRESENTATION_SEEN',eventId:id});persist(true);cleaned=true;}}
  if(events.length)present(events);else if(cleaned)setInert();return !!presentation?.active;
 }
 function resumeMilestoneStory(){
- if(previewRequested||!started||document.hidden||!corePowered(world)||introPending||power?.active||crash?.active||transitioning||overlayType||diagnostic?.active||presentation?.active||hasPendingDiscovery()||currentLine||repairDialogue.length||developer?.blocksGame)return false;
+ if(previewRequested||!started||document.hidden||!corePowered(world)||gardenEmergency.active||introPending||power?.active||crash?.active||transitioning||overlayType||diagnostic?.active||presentation?.active||hasPendingDiscovery()||currentLine||repairDialogue.length||developer?.blocksGame)return false;
  if(serviceState(world)?.applied&&serviceState(world).discoveryPending){showScrubberDiscovery();return true;}
  const story=pendingStoryConversation(world);if(!story)return false;cancelMovement();LINES[story.id]=['G.R.E.G.',story.messages[0]];say(story.id,{messages:story.messages,centered:true});return true;
 }
@@ -160,7 +174,7 @@ function persist(immediate=false){
   const write=()=>{const ok=saveCurrentWorld(),el=document.querySelector('#saved');if(el){el.textContent=ok?(world.environmentWorkstations?'WORKSTATION TEST · not saved':developerRequested?'DEV session saved':isInventoryPilot(world)?'Inventory pilot saved':'Notebook saved'):(pilotSession?.message||'Storage unavailable — keep this tab open');el.classList.add('visible');setTimeout(()=>el.classList.remove('visible'),1600);}};
   if(immediate)write();else saveTimer=setTimeout(write,180);
 }
-function setInert(){const devLock=!!developer?.blocksGame;if(devLock)clearTimeout(lineTimer);const game=document.querySelector('#game');if(game)game.inert=devLock;const locked=devLock||gardenEmergency.active||!!power?.active||introPending||!!crash?.active||transitioning||!started||!!overlayType||presentation?.active||(nandBusy(world)&&!((isInventoryPilot(world)||isEarly(world))&&world.room==='relay'))||((pilotRequested||curriculumRequested)&&!pilotSession?.active)||pilotSession?.stale;if(locked)cancelMovement();document.querySelector('#overlay').inert=!!presentation?.active;const scrubberWorkbench=document.querySelector('#overlay > .workbench');if(scrubberWorkbench)scrubberWorkbench.inert=!!scrubberModal;document.querySelector('#title').inert=!started&&overlayType==='confirm';document.querySelector('#hotspots').inert=locked||hasPendingDiscovery();document.querySelector('.walk-layer').inert=locked||!corePowered(world);document.querySelector('.hud').inert=['pause','settings','outfitter','manual'].includes(overlayType)||lineCentered&&!linePaused||!!power?.active||introPending||!corePowered(world)||!!crash?.active||!started||gardenEmergency.active||!!diagnostic?.active||!!presentation?.active||hasPendingDiscovery();for(const b of document.querySelectorAll('[data-hotspot]'))b.disabled=(isInventoryPilot(world)||isEarly(world))&&nandBusy(world)&&b.dataset.hotspot!=='pickup-workshop.nand-cache';}
+function setInert(){const devLock=!!developer?.blocksGame;if(devLock)clearTimeout(lineTimer);const game=document.querySelector('#game');if(game)game.inert=devLock;const locked=devLock||gardenEmergency.active||!!power?.active||introPending||!!crash?.active||transitioning||!started||!!overlayType||presentation?.active||(nandBusy(world)&&!((isInventoryPilot(world)||isEarly(world))&&world.room==='relay'))||((pilotRequested||curriculumRequested)&&!pilotSession?.active)||pilotSession?.stale;if(locked)cancelMovement();document.querySelector('#overlay').inert=!!presentation?.active;const scrubberWorkbench=document.querySelector('#overlay > .workbench');if(scrubberWorkbench)scrubberWorkbench.inert=!!scrubberModal;document.querySelector('#title').inert=!started&&overlayType==='confirm';document.querySelector('#hotspots').inert=locked||hasPendingDiscovery();document.querySelector('.walk-layer').inert=locked||!corePowered(world);document.querySelector('.hud').inert=['pause','settings','outfitter','flight-program','flight-launch'].includes(overlayType)||lineCentered&&!linePaused||!!power?.active||introPending||!corePowered(world)||!!crash?.active||!started||gardenEmergency.active||!!diagnostic?.active||!!presentation?.active||hasPendingDiscovery();for(const b of document.querySelectorAll('[data-hotspot]'))b.disabled=(isInventoryPilot(world)||isEarly(world))&&nandBusy(world)&&b.dataset.hotspot!=='pickup-workshop.nand-cache';}
 function refreshRoom(){
   const floor=floorSurface(world),walk=document.querySelector('.walk-layer');
   walk.style.top=(floor.back/270*100)+'%';walk.style.height=((floor.front-floor.back)/270*100)+'%';
@@ -172,7 +186,7 @@ function refreshRoom(){
   hoverId=null;document.querySelector('#hover-label').textContent='';setInert();refreshHUD();syncExploration();
 }
 function refreshHUD(){
-  creditHud?.sync(world,{visible:started&&corePowered(world)&&!power?.active&&!introPending&&!crash?.active&&(!document.querySelector('.hud').inert||['pause','settings','outfitter','manual'].includes(overlayType))});
+  creditHud?.sync(world,{visible:started&&corePowered(world)&&!power?.active&&!introPending&&!crash?.active&&(!document.querySelector('.hud').inert||['pause','settings','outfitter'].includes(overlayType))});
   syncExploration();
   const guidedStep=refreshP01Guidance();
   const status=document.querySelector('#pilot-save-status');if(status){status.hidden=!pilotSession?.message;if(pilotSession?.message)status.querySelector('span').textContent=pilotSession.message;}
@@ -192,7 +206,13 @@ function renderLine(){
  const [speaker]=LINES[currentLine]||['G.R.E.G.'],text=lineMessages[lineIndex]??document.querySelector('#line').textContent;
  if(lineCentered){
   if(overlayType&&overlayType!=='story-conversation')return;
-  paper(speaker,conversationMarkup(speaker,text)+arithmeticDialogueVisual(currentLine,lineIndex,reduced)+(currentLine==='ripple-overflow'?rippleOverflowVisual(world.circuits.ripple_adder):'')+(currentLine==='scrubber-demorgan-discovery'&&lineIndex===1?'<p class="lesson-equation"><strong>'+esc(DEMORGAN_IDENTITY)+'</strong></p>':''),[{label:'CONTINUE',action:'continue-dialogue'}],(currentLine.startsWith('problem-')?'EQUIPMENT INTRODUCTION':'KESTREL / CONVERSATION')+' · '+(lineIndex+1)+' OF '+lineMessages.length,'story-conversation');
+  paper(speaker,conversationMarkup(speaker,text)+gateDialogueVisual(currentLine,lineIndex)+arithmeticDialogueVisual(currentLine,lineIndex,reduced)+(currentLine==='ripple-overflow'?rippleOverflowVisual(world.circuits.ripple_adder):'')+(currentLine==='scrubber-demorgan-discovery'&&lineIndex===1?'<p class="lesson-equation"><strong>'+esc(DEMORGAN_IDENTITY)+'</strong></p>':''),[{label:'CONTINUE',action:'continue-dialogue'}],(currentLine.startsWith('problem-')?'EQUIPMENT INTRODUCTION':'KESTREL / CONVERSATION')+' · '+(lineIndex+1)+' OF '+lineMessages.length,'story-conversation');
+  if(currentLine.startsWith('problem-')){
+    const introduction=document.querySelector('.paper-window.centered-conversation');
+    introduction.classList.add('equipment-introduction');
+    // Keep the existing conversation screens together, with one scroll owner on short viewports.
+    introduction.dataset.popupPagination='none';
+  }
   const button=document.querySelector('[data-action="continue-dialogue"]');button.dataset.dialogueTurn=String(++dialogueTurn);button.focus({preventScroll:true});return;
  }
  document.querySelector('#speaker').textContent=speaker;document.querySelector('#line').textContent=text;
@@ -206,7 +226,7 @@ function say(id,{force=false,after=null,messages=null,centered=importantDialogue
   if(centered&&!repairDialogue.some(entry=>(typeof entry==='string'?entry:entry.id)===id))repairDialogue.push({id,options:{force,after,messages,centered}});
   return;
  }
- resetLine();currentLine=id;lineAfter=after;lineMessages=(messages||[LINES[id][1]]).flatMap(text=>textPages(text,Math.max(90,Math.min(250,Math.round(innerWidth*.25)))));lineCentered=centered;
+ resetLine();currentLine=id;lineAfter=after;const pages=messages||[LINES[id][1]];lineMessages=centered&&id.startsWith('problem-')?pages:pages.flatMap(text=>textPages(text,Math.max(90,Math.min(250,Math.round(innerWidth*.25)))));lineCentered=centered;
  if(!centered&&!world.dialogueSeen.includes(id))world.dialogueSeen.push(id);
  renderLine();persist();
 }
@@ -239,6 +259,9 @@ function paper(title,body,buttons=[],kicker='ENGINEER’S OBSERVATION',type='ins
   const heading=host.querySelector('#paper-title');heading.tabIndex=-1;heading.focus({preventScroll:true});host.scrollTop=0;host.querySelector('.paper-window').scrollTop=0;
 }
 function closeOverlay({deferDialogue=false}={}){
+  if(overlayType==='flight-launch'&&launchSequence?.active)return;
+  if(overlayType==='flight-launch')launchResumeSuppressed=true;
+  flightEditor?.dispose();flightEditor=null;launchSequence?.dispose();launchSequence=null;
   if(scrubberModal){closeScrubberModal();return;}
   // Cancelling a title child is presentation-only: retain its DOM and leave the voyage untouched.
   if(!started&&overlayType==='confirm'){
@@ -248,7 +271,6 @@ function closeOverlay({deferDialogue=false}={}){
     else document.querySelector('#title [data-action="title-new"]')?.focus({preventScroll:true});
     return;
   }
-  if(overlayType==='manual'){closeManual();return;}
   if(menuParentDestination(overlayType,menuParent)==='pause'){const action=overlayType==='outfitter'?'outfitter':'settings';pause();document.querySelector('.pause-window [data-action="'+action+'"]')?.focus({preventScroll:true});return;}
   menuParent=null;
   if(overlayType==='fabricator-lock'){showFabricator();return;}
@@ -256,12 +278,14 @@ function closeOverlay({deferDialogue=false}={}){
   if(overlayType==='story-conversation'&&currentLine==='garden-exit-fault'&&gardenEmergency.phase==='warning'){advanceLine();return;}
   if(overlayType==='story-conversation')linePaused=true;
   armedGuidePart=null;
-  const returnFromEmergency=overlayType==='garden-emergency';
+  const returnFromEmergency=overlayType==='garden-emergency',openGardenDoor=overlayType==='garden-binary'&&gardenBinary?.doorOpeningPending&&world.room==='life'&&gardenExitPhase(world)==='ready';
+  memoryExperiment?.dispose();memoryExperiment=null;
   gardenBinary?.dispose();gardenBinary=null;
   dataConsole?.dispose();dataConsole=null;
   outfitter?.dispose();outfitter=null;
   const previous=overlayType;diagnostic?.dispose(false);diagnostic=null;editor?.endDiagnostic();presentation?.cancel();practiceContext=null;editor?.cancelPan();editor?.resizeObserver?.disconnect();overlayType=null;panel=null;editor=null;document.querySelector('#overlay').hidden=true;document.querySelector('#overlay').innerHTML='';
   if(returnFromEmergency)gardenEmergency.returnToEngineer(world);
+  if(openGardenDoor){animations.campaignDoor=0;audio.effect('door');}
   updateWorld(world,0);setInert();refreshHUD();if(started)persist();
   if(currentLine&&!linePaused&&!deferDialogue)renderLine();
   if(!started)title();
@@ -269,7 +293,46 @@ function closeOverlay({deferDialogue=false}={}){
   if(overlayReturnFocus?.isConnected)overlayReturnFocus.focus({preventScroll:true});else if(!started&&titleUnlocked&&previous!=='settings')document.querySelector('[data-action="title-new"]')?.focus({preventScroll:true});overlayReturnFocus=null;
   if(!deferDialogue)flushRepairDialogue();
 }
+function openFlightComputer(){
+ closeOverlay();cancelMovement();overlayType='flight-program';const host=document.querySelector('#overlay');host.hidden=false;
+ flightEditor=new FlightProgramUI(host,{getWorld:()=>world,send:c=>dispatchCommand(world,c),persist:()=>persist(true),reduced:()=>reduced,effect:(...args)=>audio.effect(...args),close:closeOverlay,completed:()=>{reactions.react('happy');refreshHUD();persist(true);}});flightEditor.mount();document.querySelector('#dialogue').hidden=true;setInert();(host.querySelector('.flight-introduction .window-actions button')||host.querySelector('button'))?.focus({preventScroll:true});
+}
+function openFlightLaunch(){
+ if(launchSequence)return;launchResumeSuppressed=false;
+ if(!flightOperational(world)){paper('LAUNCH locked','<p>G.R.E.G.: The flight computer needs a working program before we can take off. Use the computer to load the registers and calculate their sum.</p>',[{label:'CLOSE',action:'close'}]);return;}
+ const r=dispatchCommand(world,{type:'FLIGHT_PROGRAM_CONTROL',action:'launch'});if(!r.ok){feedback(r.error,true);return;}
+ persist(true);closeOverlay();cancelMovement();resetLine();overlayType='flight-launch';const host=document.querySelector('#overlay');host.hidden=false;
+ launchSequence=new FlightLaunch(host,{assets:outfitterAssets,getWorld:()=>world,close:closeOverlay,reduced:()=>reduced,effect:(...args)=>audio.effect(...args),onView:view=>{animations.launchView=view;},finished:flightProgram(world).launch==='complete',completed:()=>{const result=dispatchCommand(world,{type:'FLIGHT_PROGRAM_CONTROL',action:'finish-launch'});if(result.ok){persist(true);refreshHUD();}return result;},mainMenu:()=>{launchSequence?.dispose();launchSequence=null;overlayType='ending';returnToMainMenu();}});launchSequence.start();document.querySelector('#dialogue').hidden=true;setInert();
+}
+function openMemoryExperiment(){
+ if(!memoryRestored(world)&&!world.machines.float_nav?.certified){paper('ALU repair required','<p>G.R.E.G.: First restore the XOR4 ALU workstation, then return here to build clocked memory.</p>',[{label:'CLOSE',action:'close'}]);return;}
+ if(!world.foundation.blueprints.acquired['bp.dff']){paper('D flip-flop blueprint required','<p>G.R.E.G.: Collect the blueprint on the floor beside this workstation. It unlocks the complete yellow guide.</p>',[{label:'CLOSE',action:'close'}]);return;}
+ closeOverlay();cancelMovement();const opened=dispatchCommand(world,{type:'MEMORY_DFF_CONTROL',action:'construction-open'});if(!opened.ok){feedback(opened.error,true);return;}persist(true);overlayType='memory-construction';const host=document.querySelector('#overlay');host.hidden=false;
+ dataConsole=new DffConstructionUI(host,{art:panelArt,getWorld:()=>world,send:c=>dispatchCommand(world,c),persist:()=>persist(true),effect:(...args)=>audio.effect(...args),reduced:()=>reduced,close:closeOverlay,completed:r=>{
+  closeOverlay();present((r.events||[]).filter(e=>e.type!=='blueprint.acquired'));reactions.react('happy');refreshHUD();persist(true);
+  paper('MEMORY CORE ONLINE',completionEmblem()+'<p><strong>D FLIP-FLOP VERIFIED · 4 / 4 OBSERVATIONS PASSED</strong></p><p>Excellent work! Your gates form one clocked component. It captures DATA on each rising clock edge and remembers the bit between pulses. Four flip-flops can store a four-bit register.</p>'+rewardBreakdown(r.reward).replace('PENDING · PAID ON ENGAGEMENT','REWARD PAID'),[{label:'RETURN TO MEMORY CORE',action:'close'}],'KESTREL / SYSTEM RESTORED','dff-completion');
+ }});dataConsole.mount();document.querySelector('#dialogue').hidden=true;setInert();
+}
+
+function inspectDffBlueprint(){
+ const acquired=!!world.foundation.blueprints.acquired['bp.dff'];
+ paper('KESTREL ENGINEERING REGISTRY — D FLIP-FLOP','<p><strong>G.R.E.G.</strong> The ALU can calculate numbers, but it cannot remember its result when the inputs change. This little module gives us a way to store a bit.</p>'+memoryBlueprintMarkup('bp.dff')+'<p>D is the data input. CLK is the clock input. Q is the stored output. A D flip-flop captures D only on the rising clock edge (0 → 1), and holds Q between edges—even while CLK stays HIGH.</p>',[{label:acquired?'CLOSE':'COLLECT BLUEPRINT',action:acquired?'close':'collect-dff-blueprint'}],'KESTREL / ENGINEERING REGISTRY','memory-blueprint');
+}
 function inspectObject(id){
+  if(id==='dff-blueprint'&&world.room==='memorycore'&&!world.environmentPreview){inspectDffBlueprint();return;}
+
+  if(finalRoomEnvironment(world)){
+   const links=roomConnections(world);
+   if(id==='back'||id==='forward'){const target=links[id];if(target)travel(target);return;}
+   if(id==='repair-float_nav'){inspectCampaign(id);return;}
+   if(id==='greg'){if(world.room==='memorycore'&&!world.machines.float_nav?.certified)sayTeaching('float_nav');else say('intro-'+world.room,{force:true});return;}
+   if(id==='flight-computer'){openFlightComputer();return;}
+   if(id==='launch-control'){openFlightLaunch();return;}
+   if(id==='dff-workstation'){openMemoryExperiment();return;}
+   if(id==='memory-racks'){paper('Memory racks',memoryRestored(world)?'<p>MEMORY CORE ONLINE. The racks are storing data and the Flight Deck passage is open.</p>':'<p>The memory racks are offline. Use the D flip-flop experiment to restore storage.</p>',[{label:'CLOSE',action:'close'}]);return;}
+   if(id==='clock-generator'){paper('Clock generator','<p>A rising clock edge tells the flip-flops when to capture their data. A steady HIGH clock does not capture new values. Try the testing station.</p>',[{label:'CLOSE',action:'close'}]);return;}
+   const item=FINAL_INTERACTIONS[id];if(item)paper(item.title,'<p>'+esc(item.text)+'</p>',[{label:'CLOSE',action:'close'}],'KESTREL / EQUIPMENT INSPECTION');return;
+  }
   if(sceneWorkstations(world)){const station=sceneWorkstation(world,id);if(station){if(station.kind==='tutorial')openSignedBinary();else inspectCampaign('repair-'+station.puzzleId);return;}if(id.startsWith('pickup-')){inspectPickup(id.slice(7));return;}}
   if(id==='greg')engineerVisual.play('lookGreg',world,animations,{facing:Math.sign((animations.companion?.x??animations.actor.x)-animations.actor.x)||animations.actor.facing});
   if((previewRequested||(developerRequested&&developmentEnvironment(world)))&&!(presentationPreview&&id===CORE_SWITCH_ID)){const h=roomHotspots(world,animations.companion).find(h=>h.id===id),dev=developmentEnvironment(world);paper(h?.label||'Ship environment preview',dev?'<p>'+esc(h?.description||'G.R.E.G. accompanies the engineer using the existing follow and dialogue interactions. These machinery stations are planned, not playable puzzles.')+'</p><p>Read-only environment preview. No hardware, certifications, records or campaign progress are granted.</p>':'<p>This is the production ship environment. Walk with A/D or the arrow keys, click the floor, or use the brass edge arrows.</p><p>Preview inspections are read-only. No components, repairs, records or campaign progress are granted.</p>',[{label:'Back to environment preview',action:'close'}],dev?'PLANNED FUNCTIONALITY / ENVIRONMENT PREVIEW':'LOCAL ENVIRONMENT PREVIEW');return;}
@@ -289,7 +352,7 @@ function inspectObject(id){
   if(CAMPAIGN_ROOMS[world.room]){inspectCampaign(id);return;}
   switch(id){
     case 'fan':
-      paper('VENTILATION FAN',world.machines.ventilation.certified?'<p>The fan is ON. Ventilation is restoring safe pressure.</p>':'<p>The fan is OFF, but it needs to be ON.</p><p>The sensor is sending a 0 signal. We need to invert that signal so the fan receives a 1.</p><p class="inspection-objective"><strong>OBJECTIVE: INVERT THE SENSOR SIGNAL TO ACTIVATE THE FAN.</strong></p>',[{label:'CLOSE',action:'close'}],'VENTILATION / V-04');break;
+      paper('VENTILATION FAN',world.machines.ventilation.certified?'<p>The fan is ON. Ventilation is restoring safe pressure.</p>':'<p>'+esc(NARRATIVE_COPY['First Engine Room — Ambient exploration (separate triggers)'][2].text)+'</p><p>The sensor is sending a 0 signal. We need to invert that signal so the fan receives a 1.</p><p class="inspection-objective"><strong>OBJECTIVE: INVERT THE SENSOR SIGNAL TO ACTIVATE THE FAN.</strong></p>',[{label:'CLOSE',action:'close'}],'VENTILATION / V-04');break;
     case 'sensor':
       paper('Someone bridged the inverter.',`<p>The sensor is labelled <strong>INHIBIT</strong>. Its 0 should enable the fan; its 1 should stop it. The replacement bridge sends that signal straight through.</p><p>The service cover beside the pressure vessel holds the damaged logic.</p>`,[{label:'Find the service cover',action:'find-vent-panel'}],'SCORCHED SIGNAL SENSOR');break;
     case 'gauge':
@@ -364,7 +427,7 @@ function refreshPartStock(){
     const b=document.querySelector('[data-part="'+card.type+'"]');if(!b)continue;
     b.querySelector('.quantity-badge').textContent=card.badge;b.querySelector('.quantity-badge').classList.toggle('unlimited',!card.finite);b.setAttribute('aria-disabled',String(card.disabled));
     b.setAttribute('aria-label',card.type+' · '+(card.finite?card.quantity+' available':card.practice?'temporary practice supply':'compatibility supply'));
-    b.title=(panel==='float_nav'&&['XOR4','FAN4'].includes(card.type)?(card.type==='XOR4'?'4-BIT CONDITIONAL INVERTER — XOR4: four XOR channels; MASK comes from FAN4. ':'CONTROL SPLITTER — FAN4: copy SUB to all four control lanes. '):'')+(card.finite?'Drag or click to place '+card.type+' · '+card.quantity+(card.automatic?' available · automatic supply':' loose'):card.practice?'Temporary practice parts; no stock is consumed':'Legacy compatibility supply; no manufacturing entitlement');
+    b.title=(panel==='float_nav'&&['XOR4','FAN4'].includes(card.type)?(card.type==='XOR4'?'4-BIT CONDITIONAL INVERTER — XOR4: four XOR channels; MASK comes from FAN4. ':'SUB MASK — FAN4: turns one SUB bit into a four-bit XOR mask (0000 or 1111). '):'')+(card.finite?'Drag or click to place '+card.type+' · '+card.quantity+(card.automatic?' available · automatic supply':' loose'):card.practice?'Temporary practice parts; no stock is consumed':'Legacy compatibility supply; no manufacturing entitlement');
   }
 }
 function inspectCampaign(id){
@@ -380,11 +443,11 @@ function inspectCampaign(id){
     openPanel(key);return;
   }
   if(id==='back'&&world.room==='relay'&&!nandDoors(world).back){paper('The entrance latch is sealed.','<p>The surge burned its AND controller. Rebuild that function with NAND gates to release the entrance.</p>',[{label:'Inspect entrance controller',action:'open-nandand'},{label:'Back to workshop',action:'close'}]);return;}
-  if(id==='back'){travel(campaignRoute(world)[index-1]);return;}
+  if(id==='back'){travel(roomConnections(world).back);return;}
   if(id==='greg'&&world.room==='relay'){showNandBriefing({force:true});return;}
-  if(id==='greg'&&splitGallery(world)&&world.room==='navigation'){if(!world.machines.float_nav.certified)sayTeaching('float_nav');else paper('ALU arithmetic foundation restored','<p>One shared circuit now adds or subtracts. The later ALU construction and operation lessons remain planned.</p>',[{label:'CLOSE',action:'close'}]);return;}
-  if(id==='greg'&&splitGallery(world)&&world.room==='computation'){const next=['navbits','trajectory','ripple_adder','twos_complement','addsub'].find(key=>!world.machines[key].certified);if(next)sayTeaching(next);else paper('Arithmetic complete','<p>Addition, negation, and subtraction are connected. Continue toward Navigation Control.</p>',[{label:'CLOSE',action:'close'}]);return;}
-  if(id==='greg'&&isGalleryCurriculum(world)&&world.machines.xorfab?.certified){if(world.room==='blackbox'&&!world.foundation.curriculum.asciiActivity?.complete){LINES['intro-ascii']=['G.R.E.G.','The flight recorder stores character codes. Use the ASCII Transmission Terminal reference to read the message and identify its ending byte.'];say('intro-ascii',{force:true});return;}if(signedTutorialRequired(world)){say('signed-binary-intro',{force:true});return;}const next=['cryo_signed','hull','pressure_width','log_overflow'].find(key=>!world.machines[key].certified);sayTeaching(next||'pressure_width');return;}
+  if(id==='greg'&&splitGallery(world)&&world.room==='navigation'){if(!world.machines.float_nav.certified)sayTeaching('float_nav');else paper('ALU arithmetic foundation restored','<p>'+esc(PUZZLE_COPY.float_nav.completion)+'</p>',[{label:'CLOSE',action:'close'}]);return;}
+  if(id==='greg'&&splitGallery(world)&&world.room==='computation'){const next=['navbits','trajectory','ripple_adder','twos_complement','addsub'].find(key=>!world.machines[key].certified);if(next)sayTeaching(next);else paper('Arithmetic complete','<p>Addition, negation, and subtraction are connected. Continue toward the Memory Core.</p>',[{label:'CLOSE',action:'close'}]);return;}
+  if(id==='greg'&&isGalleryCurriculum(world)&&world.machines.xorfab?.certified){if(world.room==='blackbox'&&!world.foundation.curriculum.asciiActivity?.complete){LINES['intro-ascii']=['G.R.E.G.',ACTIVITY_COPY.ascii['Dialogue 1']];say('intro-ascii',{force:true});return;}if(signedTutorialRequired(world)){say('signed-binary-intro',{force:true});return;}const next=['cryo_signed','hull','pressure_width',...(!splitGallery(world)?['log_overflow']:[])].find(key=>!world.machines[key].certified);sayTeaching(next||'pressure_width');return;}
   if(id==='greg'&&isGalleryCurriculum(world)){say(world.machines.sensordiff.certified?'gallery-build-xor':'gallery-xor-intro',{force:true});return;}
   if(id==='greg'||id.startsWith('greg-')){say((world.logs.includes(campaignRecord(world.room))?'record-':'intro-')+(splitGallery(world)&&['testbay','blackbox','computation'].includes(world.room)?'sensors':world.room),{force:true});return;}
   if(id==='binary-decoder'&&world.room==='life'){openGardenBinary();return;}
@@ -397,7 +460,7 @@ function inspectCampaign(id){
     if(world.room==='life'&&gardenExitPhase(world)==='emergency'){paper('WORKSHOP BULKHEAD LOCKED','<p>Inspect the failed scrubber controller. The air system must be safe before this bulkhead can release.</p>',[{label:'CLOSE',action:'close'}]);return;}
     if(world.room==='life'&&gardenExitPhase(world)==='locked'){paper('WORKSHOP ACCESS LOCKED','<p>Complete the Garden controllers and calibrate the Binary Data Decoder at the computer kiosk.</p>',[{label:'CLOSE',action:'close'}]);return;}
     if(world.room==='bridge'){showHelm();return;}
-    if(canAdvance(world,world.room)){travel(campaignRoute(world)[index+1]);return;}
+    if(canAdvance(world,world.room)){const next=roomConnections(world).forward;if(next)travel(next);return;}
     const nextAction=world.room==='relay'&&!fabricatorActive(world)?{label:'Open fabricator',action:'open-fabricator'}:needed?{label:'Open '+CAMPAIGN_REPAIRS[needed].short,action:'open-'+needed}:world.room!=='relay'?{label:'Read watch record',action:'watch-record'}:null;
     paper('The forward latch is waiting.','<p>'+esc(objective(world))+'</p>',[...(nextAction?[nextAction]:[]),{label:'Back to room',action:'close'}]);return;
   }
@@ -413,12 +476,12 @@ function openSignedBinary(practice=false,showCompleted=false){
 }
 function openGardenBinary(practice=false){
  if(world.room!=='life'||isEarly(world)&&!world.machines.safetycutoff?.certified){paper('Binary Data Decoder offline','<p>Restore the emergency safety cutoff before calibrating this terminal.</p>',[{label:'Back to Garden',action:'close'}]);return;}
- closeOverlay();overlayType='garden-binary';cancelMovement();const host=document.querySelector('#overlay');host.hidden=false;const local=practice||gardenDecoderComplete(world)||!isEarly(world);gardenBinary=new GardenBinaryUI(host,{practice:local,art:panelArt,reduced:()=>reduced,getWorld:()=>world,send:c=>{const r=dispatchCommand(world,c);if(r.ok&&r.completed){audio.effect('door');refreshHUD();}return r;},persist:()=>{if(!local)persist(true);},effect:(...args)=>audio.effect(...args),close:closeOverlay});gardenBinary.mount();document.querySelector('#dialogue').hidden=true;setInert();
+ closeOverlay();overlayType='garden-binary';cancelMovement();const host=document.querySelector('#overlay');host.hidden=false;const local=practice||gardenDecoderComplete(world)||!isEarly(world);gardenBinary=new GardenBinaryUI(host,{practice:local,art:panelArt,reduced:()=>reduced,getWorld:()=>world,send:c=>{const r=dispatchCommand(world,c);if(r.ok&&r.completed){gardenBinary.doorOpeningPending=true;refreshHUD();}return r;},persist:()=>{if(!local)persist(true);},effect:(...args)=>audio.effect(...args),close:closeOverlay});gardenBinary.mount();document.querySelector('#dialogue').hidden=true;setInert();
 }
 function showGardenEmergency(){
  if(!servicePending(world)||world.room!=='life')return;
  dispatchCommand(world,{type:'ACK_SERVICE_WARNING'});persist(true);
- say('garden-exit-fault',{force:true,centered:true,messages:["Uh-oh. The scrubber just went offline. That bulkhead won't let us through until the air system is safe again.","We'd better check the scrubber controller. Something's definitely wrong."],after:()=>{gardenEmergency.returnToEngineer(world);setInert();}});
+ say('garden-exit-fault',{force:true,centered:true,messages:[ACTIVITY_COPY.demorgan['Door failure'],ACTIVITY_COPY.demorgan['Emergency shutdown']],after:()=>{gardenEmergency.returnToEngineer(world);setInert();}});
 }
 
 function showScrubberService(){openPanel('scrubber');}
@@ -433,13 +496,13 @@ function manufacture(type){
 }
 
 function showNandBriefing({force=false}={}){
- LINES['nand-briefing']=['G.R.E.G.','A supply surge burned the three controllers. Both doors have sealed. Emergency lighting is holding.'];
+ LINES['nand-briefing']=['G.R.E.G.',NARRATIVE_COPY['NAND Workshop — Room introduction'][0].text];
  say('nand-briefing',{force,messages:[LINES['nand-briefing'][1],'NAND is functionally complete: NAND gates alone can build every other Boolean logic function. We can replace the NOT, AND, and OR controllers with the spares in this workshop.'],after:()=>say('nand-memory',{force})});
 }
 
 function showCampaignRecord(room){
   const r=CAMPAIGN_ROOMS[room];if(!r?.record||!world.logs.includes(campaignRecord(room)))return;
-  const next=campaignRoute(world)[campaignRoute(world).indexOf(room)+1];
+  const next=roomConnections(world,room).forward;
   const storyRoom=room==='blackbox'?'sensors':room;
   if(!world.dialogueSeen.includes('record-'+storyRoom)){world.dialogueSeen.push('record-'+storyRoom);persist(true);}
   paper(r.record.title,'<pre>'+esc(r.record.text)+'</pre>',[{label:'Keep the record',action:'close'},...(world.room===room?[{label:room==='bridge'?'Approach the helm':'Continue to '+ROOMS[next].title,action:room==='bridge'?'helm':'forward-room'}]:[])],'KESTREL / WATCH RECORD','campaign-record');
@@ -483,12 +546,18 @@ function travel(room){
 }
 
 function openAsciiTerminal(){
+ if(world.machines.pressure_width?.certified&&!world.foundation.curriculum.asciiActivity?.complete&&!world.dialogueSeen.includes('problem-adc_precision')){
+  if(lineCentered&&currentLine&&!linePaused)return;
+  const room=world.room,epoch=travelEpoch,messages=[1,2,3].map(i=>ACTIVITY_COPY.ascii['Dialogue '+i]);LINES['problem-adc_precision']=['G.R.E.G.',messages[0]];
+  say('problem-adc_precision',{messages,centered:true,after:()=>{if(world.room===room&&travelEpoch===epoch)openAsciiTerminal();}});return;
+ }
  if(!started||world.room!==(splitGallery(world)?'blackbox':'sensors'))return;
  if(!world.machines.pressure_width?.certified){paper('Terminal unavailable','<p>Complete the Pressure Register before decoding the transmission.</p>',[{label:'CLOSE',action:'close'}]);return;}
  resetLine();cancelMovement();dataConsole?.dispose();editor?.resizeObserver?.disconnect();editor=null;panel=null;overlayType='ascii';
  dataConsole=new AsciiTransmissionUI(document.querySelector('#overlay'),{getWorld:()=>world,send:c=>dispatchCommand(world,c),persist:()=>persist(true),close:closeOverlay});dataConsole.mount();setInert();
 }
 function openPanel(id,{practice=false}={}){
+  if(id==='flight_program'){openFlightComputer();return;}
   if(id==='addsub'&&world.machines.addsub?.certified&&legacyAddsub(world.circuits.addsub))practice=true;
   if(id==='adc_precision'&&isEarly(world)&&world.foundation.curriculum.galleryVersion===1){openAsciiTerminal();return;}
   if(overlayType==='repair'&&panel===id&&Boolean(practiceContext)===practice)return;
@@ -499,10 +568,6 @@ function openPanel(id,{practice=false}={}){
   const inspection=investigatePuzzle(world,id),availability=puzzleAvailability(world,id);
   if(!inspection.ok||!['BUILDABLE','TESTED','APPLIED'].includes(availability.state)){paper('Equipment unavailable','<p>'+esc(inspection.error||availability.reason||'Complete the required earlier repair before opening this equipment.')+'</p>',[{label:'CLOSE',action:'close'}],'KESTREL / REPAIR REQUIREMENTS');return;}
   if(id==='security'&&!practice){const cleared=bulkheadStarterCleanup(world);if(cleared&&editCircuit(world,id,cleared).ok)persist(true);}
-  if(id==='pressure_width'&&!practice&&!world.machines.pressure_width.certified&&!world.dialogueSeen.includes(puzzleIntroKey(id,world))){
-   const story=pendingStoryConversation(world);
-   if(story?.id===puzzleIntroKey(id,world)){cancelMovement();LINES[story.id]=['G.R.E.G.',story.messages[0]];say(story.id,{messages:story.messages,centered:true});return;}
-  }
   if(id==='float_nav'&&!practice&&!world.machines.float_nav.certified&&!world.dialogueSeen.includes(puzzleIntroKey(id,world))){const key=puzzleIntroKey(id,world);LINES[key]=['G.R.E.G.',ALU_INTRO[0]];say(key,{messages:ALU_INTRO,centered:true});return;}
   const introduction=id==='twos_complement'?null:puzzleIntroduction(id,world,{practice}),introKey=puzzleIntroKey(id,world);
   if(currentLine&&lineCentered){
@@ -518,16 +583,16 @@ function openPanel(id,{practice=false}={}){
 
   if(!practice&&world.foundation.lessonProgress[id]?.stage==='INVESTIGATE')dispatchCommand(world,{type:'ADVANCE_LESSON',puzzleId:id,stage:'BUILD',path:'independent'});
   editor?.resizeObserver?.disconnect();practiceContext=practice?createPractice(id):null;panel=id;overlayType='repair';hintIndex=0;testResult=null;pendingInteraction=null;
-  if(isDataConsole(id,world.circuits[id])){editor=null;const host=document.querySelector('#overlay');host.hidden=false;dataConsole=new (id==='twos_complement'?TwosComplementUI:GALLERY_DATA_IDS.includes(id)?GalleryDataUI:DataConsoleUI)(host,{id,art:panelArt,getWorld:()=>world,control:action=>dispatchCommand(world,{type:'CONVERTER_CONTROL',puzzleId:id,action}),edit:graph=>editCircuit(world,id,graph),test:()=>testRepair(world,id),hintUsed:()=>{const r=dispatchCommand(world,{type:'RECORD_CONSOLE_HINT',puzzleId:id});if(r.ok)persist(true);return r;},verifyStage:stage=>dispatchCommand(world,{type:id==='cryo_signed'?'VERIFY_DECODER_STAGE':'VERIFY_GALLERY_STAGE',puzzleId:id,stage}),engage:validationId=>applyRepair(world,id,validationId),effect:(...args)=>audio.effect(...args),reduced:()=>reduced,persist:()=>persist(true),close:closeOverlay,applied:r=>{closeOverlay();finishRepair(id,r.events||[],{pass:true});}});dataConsole.mount();setInert();return;}
+  if(isDataConsole(id,world.circuits[id])){editor=null;const host=document.querySelector('#overlay');host.hidden=false;dataConsole=new (id==='twos_complement'?TwosComplementUI:GALLERY_DATA_IDS.includes(id)?GalleryDataUI:DataConsoleUI)(host,{id,art:panelArt,getWorld:()=>world,control:(action,bit)=>dispatchCommand(world,{type:'CONVERTER_CONTROL',puzzleId:id,action,...(bit!==undefined?{bit}:{})}),edit:graph=>editCircuit(world,id,graph),test:()=>testRepair(world,id),hintUsed:()=>{const r=dispatchCommand(world,{type:'RECORD_CONSOLE_HINT',puzzleId:id});if(r.ok)persist(true);return r;},verifyStage:stage=>dispatchCommand(world,{type:id==='cryo_signed'?'VERIFY_DECODER_STAGE':'VERIFY_GALLERY_STAGE',puzzleId:id,stage}),ackTransition:()=>dispatchCommand(world,{type:'ACK_DECODER_TRANSITION',puzzleId:id}),engage:validationId=>applyRepair(world,id,validationId),effect:(...args)=>audio.effect(...args),reduced:()=>reduced,persist:()=>persist(true),close:closeOverlay,applied:r=>{closeOverlay();finishRepair(id,r.events||[],{pass:true});}});dataConsole.mount();setInert();return;}
   const damageView=needsScrubberInspection(world,id,{practice});
   const r=panelSpec(world,id),cards=componentCards(world,id,{practice,graph:practiceContext?.circuit}),finite=!practice&&cards.some(card=>card.finite),gateTypes=cards.map(card=>card.type),c=damageView?damagedScrubberGraph(world):structuredClone(practiceContext?.circuit||editableGraph(world,id)),diagnostic=practice?null:world.foundation.diagnostics[id],inputs={...(practiceContext?.inputs||diagnostic?.inputs||machineInputs(world,id))};
   const host=document.querySelector('#overlay');host.hidden=false;const explanation=puzzleBrief(id,world);
-  host.innerHTML=`<section class="repair workbench" role="dialog" aria-modal="true" aria-label="${esc(r.title)} service panel"><header class="repair-top"><button class="repair-close" data-action="close" aria-label="Close service panel">×</button><h2>${practice?'Practice · ':isEngineeringDemo(world)?'Demo · ':''}${esc(r.title)}</h2><button class="repair-manual" data-action="manual" aria-label="Open Engineering Manual" title="Engineering Manual · return to this circuit">${svg('book')}</button><span class="header-hazard" aria-hidden="true"></span></header><div class="workbench-main"><div class="board-wrap"><svg id="circuit-board" class="board" viewBox="0 0 1200 600" role="group" tabindex="0" aria-label="Circuit workspace. Drag terminals to wire. Toggle CLOCK 0 to 1 to capture. Mouse wheel zooms, Alt-drag pans, 0 fits the board."></svg><button id="node-trash" class="board-trash" data-action="trash-node" aria-label="Delete selected gate" title="Drag a gate here to discard, or select a gate and click"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 10v7M14 10v7"/></svg></button></div><nav class="workbench-actions" aria-label="Circuit actions"><button id="clear-panel" class="workbench-action" data-action="clear-panel" title="Clear gates and wires; preserve fixed input and output modules"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14L13 4l8 8-9 9H7l-4-4zM9 8l8 8M7 21h14"/></svg><span>CLEAR PANEL</span></button><button class="workbench-action" data-action="monitor"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 4v16M15 9v11M3 14h18"/></svg><span>TRUTH TABLE</span></button>${workbenchAction('engage',{action:'test'})}${workbenchAction('hint')}</nav></div><div class="repair-brief"><div class="repair-instructions"><strong class="puzzle-objective" data-puzzle-objective>OBJECTIVE: ${esc(explanation?.objective||r.problem)}</strong><p id="repair-feedback" class="repair-feedback" role="status" aria-live="polite">${esc(explanation?id==='float_nav'?explanation.intro:explanation.broken+' '+explanation.behavior:r.problem)}</p></div><strong class="repair-spec">${esc(explanation?.constraint||r.spec)}</strong></div><div class="repair-tray"><div class="parts-tray" style="--part-count:${gateTypes.length}"><span>${practice?'Temporary practice parts · no rewards':finite?'Physical components':isInventoryPilot(world)?'Compatibility supply · later puzzles remain unrestricted':'Spare Parts:'}</span>${gateTypes.map(g=>`<button draggable="true" class="part" data-part="${g}" title="Drag or click to place ${g}"><svg viewBox="0 0 42 34" aria-hidden="true">${gateSymbol(g)}</svg><span>${id==='float_nav'?(g==='XOR4'?'4-BIT CONDITIONAL INVERTER — XOR4':'CONTROL SPLITTER — FAN4'):componentLabel(g)}</span><b class="quantity-badge" aria-hidden="true">${cards.find(card=>card.type===g).badge}</b></button>`).join('')}</div></div><div id="monitor-host"></div></section>`;
-  const board=host.querySelector('#circuit-board'),bounds=board.getBoundingClientRect(),height=id==='float_nav'?640:['ripple_adder','addsub'].includes(id)?600:Math.max(560,Math.round(1200*bounds.height/bounds.width));board.setAttribute('viewBox',`0 0 1200 ${height}`);
+  host.innerHTML=`<section class="repair workbench" role="dialog" aria-modal="true" aria-label="${esc(r.title)} service panel"><header class="repair-top"><button class="repair-close" data-action="close" aria-label="Close service panel">×</button><h2>${practice?'Practice · ':isEngineeringDemo(world)?'Demo · ':''}${esc(r.title)}</h2><span class="header-hazard" aria-hidden="true"></span></header><div class="workbench-main"><div class="board-wrap"><svg id="circuit-board" class="board" viewBox="0 0 1200 600" role="group" tabindex="0" aria-label="Circuit workspace. Drag terminals to wire. Toggle CLOCK 0 to 1 to capture. Mouse wheel zooms, Alt-drag pans, 0 fits the board."></svg>${workbenchTrash({id:'node-trash'})}</div><nav class="workbench-actions" aria-label="Circuit actions"><button id="clear-panel" class="workbench-action" data-action="clear-panel" title="Clear gates and wires; preserve fixed input and output modules"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14L13 4l8 8-9 9H7l-4-4zM9 8l8 8M7 21h14"/></svg><span>CLEAR PANEL</span></button><button class="workbench-action" data-action="monitor"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 4v16M15 9v11M3 14h18"/></svg><span>TRUTH TABLE</span></button>${workbenchAction('engage',{action:'test'})}${workbenchAction('hint')}</nav></div><div class="repair-brief"><div class="repair-instructions"><strong class="puzzle-objective" data-puzzle-objective>OBJECTIVE: ${esc(explanation?.objective||r.problem)}</strong><p id="repair-feedback" class="repair-feedback" role="status" aria-live="polite">${esc(explanation?id==='float_nav'?explanation.intro:explanation.broken+' '+explanation.behavior:r.problem)}</p></div><strong class="repair-spec">${esc(explanation?.constraint||r.spec)}</strong></div><div class="repair-tray"><div class="parts-tray" style="--part-count:${gateTypes.length}"><span>${practice?'Temporary practice parts · no rewards':finite?'Physical components':isInventoryPilot(world)?'Compatibility supply · later puzzles remain unrestricted':'Spare Parts:'}</span>${gateTypes.map(g=>`<button draggable="true" class="part" data-part="${g}" title="Drag or click to place ${g}"><svg viewBox="0 0 42 34" aria-hidden="true">${gateSymbol(g)}</svg><span>${id==='float_nav'?(g==='XOR4'?'4-BIT CONDITIONAL INVERTER — XOR4':'SUB MASK — FAN4'):componentLabel(g)}</span><b class="quantity-badge" aria-hidden="true">${cards.find(card=>card.type===g).badge}</b></button>`).join('')}</div></div><div id="monitor-host"></div></section>`;
+  const board=host.querySelector('#circuit-board'),bounds=board.getBoundingClientRect(),height=id==='float_nav'?600:['ripple_adder','addsub'].includes(id)?600:Math.max(560,Math.round(1200*bounds.height/bounds.width));board.setAttribute('viewBox',`0 0 1200 ${height}`);
   editor=new Editor(board,{
     trashTarget:host.querySelector('#node-trash'),onSelectionChange:node=>{host.querySelector('#node-trash').classList.toggle('has-selection',!!node);},circuit:c,inputs,state:structuredClone(practiceContext?.state||diagnostic?.state||world.machineStates[id]||{}),height,width:1200,workbench:true,preserveLayout:(damageView&&!!c.layout)||['ripple_adder','addsub','float_nav'].includes(id),theme:'illustrated',art:panelArt,wirePalette:id==='ventilation'?['#e33239']:['#326dcc','#d8aa2d','#b154a5','#db563a','#d73742','#4a9a67'],
-    onChange:()=>{if(practiceContext){try{const events=circuitEditEvents(practiceContext.circuit,editor.circuit);practiceContext.edit(editor.circuit);testResult=null;present(events);return {ok:true,circuit:practiceContext.circuit};}catch(e){feedback(e.message,true);return {ok:false};}}const result=editCircuit(world,id,editor.circuit);if(!result.ok){feedback(result.error,true);present([{type:'component.unavailable',parameters:{reason:result.error}}]);return result;}if(result.functional){editor.state={};editor.signalUntil=0;testResult=null;feedback('Circuit changed. Verify both signal states before engaging the machine.');}if(id==='ventilation'&&editor.circuit.nodes.some(n=>n.type==='NOT'))armedGuidePart=null;present(result.events);persist();refreshPartStock();return {...result,circuit:editableGraph(world,id)};},
-    onInput:n=>{if(practiceContext){practiceContext.toggle(n.id);Object.assign(inputs,practiceContext.inputs);editor.refresh(inputs,practiceContext.state);present([{type:'input.toggled'}]);return;}const result=toggleDiagnostic(world,id,n.id);if(!result.ok){feedback(result.error,true);return;}Object.assign(inputs,result.diagnostic.inputs);editor.state=structuredClone(result.diagnostic.state);editor.refresh(inputs,editor.state);present(result.events);persist();feedback(n.role==='clock'?'Clock toggled. Only rising edges capture data.':'Logical evaluation updated immediately. Highlighted leads show their actual signal values.');},
+    onChange:()=>{if(practiceContext){try{const events=circuitEditEvents(practiceContext.circuit,editor.circuit);practiceContext.edit(editor.circuit);testResult=null;present(events);return {ok:true,circuit:practiceContext.circuit};}catch(e){feedback(e.message,true);return {ok:false};}}const result=editCircuit(world,id,editor.circuit);if(!result.ok){feedback(result.error,true);present([{type:'component.unavailable',parameters:{reason:result.error}}]);return result;}if(result.functional){editor.state={};editor.signalUntil=0;testResult=null;feedback(sharedCopy('If a tested circuit changes before Apply'));}if(id==='ventilation'&&editor.circuit.nodes.some(n=>n.type==='NOT'))armedGuidePart=null;present(result.events);persist();refreshPartStock();return {...result,circuit:editableGraph(world,id)};},
+    onInput:n=>{if(practiceContext){practiceContext.toggle(n.id);Object.assign(inputs,practiceContext.inputs);editor.refresh(inputs,practiceContext.state);present([{type:'input.toggled'}]);return;}const result=toggleDiagnostic(world,id,n.id);if(!result.ok){feedback(result.error,true);return;}Object.assign(inputs,result.diagnostic.inputs);editor.state=structuredClone(result.diagnostic.state);editor.refresh(inputs,editor.state);present(result.events);persist();feedback(n.role==='clock'?'Clock toggled. Only rising edges capture data.':'Logical evaluation updated immediately. Highlighted leads show their actual signal values.');if(id==='ventilation')refreshP01Guidance();},
     onMessage:feedback,
   });
   editor.blueprint=damageView?null:activeBlueprint(world,id);editor.render();
@@ -586,6 +651,7 @@ function feedback(message,error=false){const el=document.querySelector('#repair-
 function runTest(){
   if(!editor||!panel||diagnostic?.active||presentation?.active||editor.readOnly&&!editor.damageInspection||editor.drag||editor.wiring||scrubberModal)return;
   const id=panel,sourceEditor=editor,practice=!!practiceContext,serviceRun=isEarly(world)&&id==='scrubber'&&serviceState(world)?.triggered,graph=structuredClone(editor.circuit);
+  if(!practice&&id==='ventilation'&&p01ManualRequired(world)){if(p01ManualPassed(world)){engageP01Manual();return;}const r=dispatchCommand(world,{type:'P01_GUIDE',action:'begin-test'});if(r.ok){persist(true);refreshP01Guidance();}else feedback(r.error,true);return;}
   testResult=practice?practiceContext.test():testRepair(world,id);
   // Test is authoritative now; Apply remains a separate explicit engagement transaction.
   let applied=null;
@@ -635,9 +701,22 @@ function runTest(){
     }});
   diagnostic.start(model,outcome);setInert();
 }
+function testP01Selected(){
+ if(panel!=='ventilation'||practiceContext||!editor)return;
+ const r=dispatchCommand(world,{type:'P01_GUIDE',action:'test-state'});if(!r.ok){feedback(r.error,true);return;}if(r.duplicate)return;
+ if(r.complete){testResult=testRepair(world,'ventilation');audio.effect(testResult.pass?'S07':'S08',testResult.pass?{diagnostic:'success'}:{diagnostic:'failure'});if(!testResult.pass)feedback(testResult.error,true);}
+ else{audio.effect(r.pass?'S07':'S08',r.pass?{diagnostic:'row',index:0,count:2,intervalMs:500}:{diagnostic:'failure'});if(!r.pass)feedback(r.error,true);}
+ persist(true);refreshP01Guidance();
+}
+function engageP01Manual(){
+ if(panel!=='ventilation'||practiceContext||!p01ManualPassed(world))return;
+ const checked=testRepair(world,'ventilation');if(!checked.pass){feedback(checked.error,true);return;}
+ const r=applyRepair(world,'ventilation',checked.validationId);if(!r.ok){feedback(r.error,true);return;}
+ closeOverlay();finishRepair('ventilation',r.events||[],{pass:true});
+}
 function finishRepair(id,events,model){
   // Close both editing layers before presenting any earned discovery or repair dialogue.
-  if(events.some(e=>e.type==='service.equivalence.confirmed'))audio.effect('door');
+  if(events.some(e=>e.type==='service.equivalence.confirmed')&&!model.gardenDoorRestored&&gardenEmergency.restore(world,()=>finishRepair(id,events,{...model,gardenDoorRestored:true}))){persist(true);setInert();refreshHUD();return;}
   present(events);persist(true);
   if(id==='ripple_adder'&&!world.dialogueSeen.includes('intro-add4c')){LINES['ripple-overflow']=['G.R.E.G.',RIPPLE_OVERFLOW[0]];LINES['intro-add4c']=['G.R.E.G.',ADD4C_INTRO[0]];say('ripple-overflow',{messages:RIPPLE_OVERFLOW,centered:true,after:()=>say('intro-add4c',{messages:ADD4C_INTRO,centered:true})});setInert();return;}
   if(id==='pressure_width'&&!world.dialogueSeen.includes('story-pressure-register-complete')){LINES['story-pressure-register-complete']=['G.R.E.G.',PRESSURE_COMPLETE[0]];say('story-pressure-register-complete',{messages:PRESSURE_COMPLETE,centered:true});setInert();return;}
@@ -670,37 +749,38 @@ function monitor(){
     const expected=repair.expected(inputs);return {inputs,actual,expected,pass:Object.keys(expected).every(id=>actual[id]===expected[id])};
   });
   const host=document.querySelector('#monitor-host');
-  host.innerHTML=`<section class="test-monitor" data-sequential="${!!repair.sequential}" role="dialog" aria-label="Diagnostic truth table"><h3>Truth Table</h3><p>${repair.sequential?'Clock trace from cleared memory. Each row follows the previous row.':'Every possible input combination. Click a row to set diagnostic inputs.'}</p><table><thead><tr>${repair.sequential?'<th>EVENT</th>':''}${repair.inputs.map(n=>`<th>${esc(n.label)}</th>`).join('')}${repair.outputs.map(n=>`<th>${esc(n.label)}<br>ACTUAL / REQUIRED</th>`).join('')}<th>RESULT</th></tr></thead><tbody>${rows.map((r,i)=>`<tr data-test-row="${i}" class="${r.pass?'pass':'fail'}">${repair.sequential?`<td>${esc(r.label||'')}</td>`:''}${repair.inputs.map(n=>`<td>${r.inputs[n.id]}</td>`).join('')}${repair.outputs.map(n=>`<td>${r.actual[n.id]??'—'} / ${r.expected[n.id]}</td>`).join('')}<td>${r.pass?'PASS':'FAIL'}</td></tr>`).join('')}</tbody></table><div class="window-actions"><button class="brass-button subtle" data-action="close-monitor">Back to circuit</button></div></section>`;
-  if(!repair.sequential)host.querySelectorAll('[data-test-row]').forEach(row=>row.addEventListener('click',()=>{if(practiceContext){Object.assign(practiceContext.inputs,rows[Number(row.dataset.testRow)].inputs);Object.assign(editor.inputs,practiceContext.inputs);editor.refresh(editor.inputs,practiceContext.state);host.innerHTML='';return;}const updated=setDiagnostic(world,panel,rows[Number(row.dataset.testRow)].inputs);if(!updated.ok){feedback(updated.error,true);return;}Object.assign(editor.inputs,updated.diagnostic.inputs);editor.refresh(editor.inputs,editor.state);present(updated.events);persist();host.innerHTML='';feedback('Diagnostic inputs applied. Numbers and illuminated sockets show HIGH or LOW. Cable colors identify leads.');}));
+  host.classList.add('truth-table-modal');
+  const selected=repair.sequential?-1:rows.findIndex(row=>repair.inputs.every(n=>row.inputs[n.id]===editor.inputs[n.id]));
+  host.innerHTML=`<section class="test-monitor truth-table-window" data-sequential="${!!repair.sequential}" role="dialog" aria-modal="true" aria-label="Diagnostic truth table"><header><small>KESTREL / CIRCUIT DIAGNOSTICS</small><h3>TRUTH TABLE</h3></header><p>${repair.sequential?'Clock trace from cleared memory.':'Select a row to see how your circuit responds.'}</p>${evaluatedTruthTable({...repair,rows,selected,interactive:!repair.sequential})}<p class="truth-selected" data-truth-selected role="status" aria-live="polite"></p><div class="window-actions"><button class="brass-button" data-action="close-monitor">BACK TO CIRCUIT</button></div></section>`;
+  const markSelected=index=>{
+    host.querySelectorAll('[data-test-row]').forEach(el=>{const active=Number(el.dataset.testRow)===index;el.classList.toggle('truth-current',active);el.setAttribute('aria-pressed',String(active));});
+    const row=rows[index];if(!row)return;
+    host.querySelector('[data-truth-selected]').textContent=repair.outputs.map(n=>row.actual[n.id]===row.expected[n.id]?n.label+' matches the expected output.':n.label+': expected '+(row.expected[n.id]??'—')+', actual '+(row.actual[n.id]??'—')+'.').join(' ');
+  };
+  if(selected>=0)markSelected(selected);
+  if(!repair.sequential)host.querySelectorAll('[data-test-row]').forEach(row=>{
+    row.addEventListener('click',()=>{
+      const index=Number(row.dataset.testRow);
+      if(practiceContext){Object.assign(practiceContext.inputs,rows[index].inputs);Object.assign(editor.inputs,practiceContext.inputs);editor.refresh(editor.inputs,practiceContext.state);}
+      else{const updated=setDiagnostic(world,panel,rows[index].inputs);if(!updated.ok){feedback(updated.error,true);return;}Object.assign(editor.inputs,updated.diagnostic.inputs);editor.refresh(editor.inputs,editor.state);present(updated.events);persist();}
+      markSelected(index);
+    });
+    row.addEventListener('keydown',event=>{if(['Enter',' '].includes(event.key)){event.preventDefault();event.stopPropagation();if(!event.repeat)row.click();}});
+  });
+  host.querySelector('[data-action="close-monitor"]').focus({preventScroll:true});
 }
 function showRecord(first=false){
   paper(MAINTENANCE_LOG.title,`<pre>${esc(MAINTENANCE_LOG.text)}</pre><p>A line has been underlined in a different hand: <em>Ask the guide who gave the order.</em></p>`,[{label:first?'Keep the record':'Close notebook',action:'close'}],MAINTENANCE_LOG.stamp,first?'record':'journal-record');
 }
 function journal(){
   const list=[['Engine room',['ventilation']],['Maintenance corridor',['security']],...campaignRoute(world).slice(2).map(id=>[CAMPAIGN_ROOMS[id].title,roomRepairIds(world,id,CAMPAIGN_ROOMS[id].repairs)])];
-  paper('The Kestrel’s repair ledger.','<p><strong>'+esc(objective(world))+'</strong></p><p>'+completedRepairs(world)+' / '+repairTotal()+' systems verified · '+world.logs.length+' / 7 records recovered</p><ul>'+list.map(([title,ids])=>'<li>'+esc(title)+': '+ids.filter(id=>isEarly(world)&&id==='scrubber'?world.foundation.curriculum.completed.scrubber:world.machines[id].certified).length+' / '+ids.length+'</li>').join('')+'</ul><p>Discovered: '+world.discovered.map(id=>esc(ROOMS[id]?.title||id)).join(' · ')+'</p>',[{label:'Engineering manual',action:'manual'},...(world.logs.includes('override')?[{label:'Read archive record',action:'record'}]:[]),...CAMPAIGN_ORDER.filter(id=>world.logs.includes(campaignRecord(id))).map(id=>({label:CAMPAIGN_ROOMS[id].record.title,action:'read-'+id})),{label:'Close notebook',action:'close'}],'ENGINEER’S POCKET NOTEBOOK','journal');
+  paper('The Kestrel’s repair ledger.','<p><strong>'+esc(objective(world))+'</strong></p><p>'+completedRepairs(world)+' / '+repairTotal()+' systems verified · '+world.logs.length+' / 7 records recovered</p><ul>'+list.map(([title,ids])=>'<li>'+esc(title)+': '+ids.filter(id=>isEarly(world)&&id==='scrubber'?world.foundation.curriculum.completed.scrubber:world.machines[id].certified).length+' / '+ids.length+'</li>').join('')+'</ul><p>Discovered: '+world.discovered.map(id=>esc(ROOMS[id]?.title||id)).join(' · ')+'</p>',[...(world.logs.includes('override')?[{label:'Read archive record',action:'record'}]:[]),...CAMPAIGN_ORDER.filter(id=>world.logs.includes(campaignRecord(id))).map(id=>({label:CAMPAIGN_ROOMS[id].record.title,action:'read-'+id})),{label:'Close notebook',action:'close'}],'ENGINEER’S POCKET NOTEBOOK','journal');
 }
 
 function inventory(){
   const carrying=world.items.includes('maintenance-pass');
   paper('A practical sort of baggage.',((isInventoryPilot(world)||isEarly(world)||isEngineeringDemo(world)||fabricatorActive(world))?'<p><strong>COMPONENTS</strong> · Counters show available parts, including automatic supply after the Workshop. Installed hardware stays with its machine.</p>'+inventoryMarkup(world,panel):'')+(carrying?'<div class="inventory-item"><span class="pass-art" aria-hidden="true"></span><p><strong>Maintenance pass</strong><br>Historical crew identification. Doors now use the repaired engineering power signal; this card is optional.</p></div>':'<p>Your components travel with you. Crew identification is optional; no access card is required.</p>')+drawingInventoryMarkup(world),[{label:'Back to room',action:'close'}],'LEATHER SATCHEL','inventory');
 }
-function openEngineeringManual(){
- if(manual||diagnostic?.active||presentation?.active)return;
- cancelMovement();clearTimeout(lineTimer);const host=document.querySelector('#overlay');
- manualReturn={type:overlayType,nodes:[...host.childNodes],hidden:host.hidden,focus:document.activeElement,scroll:host.scrollTop,onclick:host.onclick,onkeydown:host.onkeydown,onpointerdown:host.onpointerdown};
- host.replaceChildren();host.onclick=null;host.onkeydown=null;host.onpointerdown=null;host.hidden=false;host.scrollTop=0;
- overlayType='manual';document.querySelector('#dialogue').hidden=true;
- manual=new EngineeringManual(host,{getWorld:()=>world,close:closeOverlay});setInert();refreshHUD();
-}
-function closeManual(restore=true){
- manual?.dispose();manual=null;const previous=manualReturn;manualReturn=null;const host=document.querySelector('#overlay');host.replaceChildren();
- if(previous&&restore){host.replaceChildren(...previous.nodes);host.hidden=previous.hidden;host.onclick=previous.onclick;host.onkeydown=previous.onkeydown;host.onpointerdown=previous.onpointerdown;host.scrollTop=previous.scroll;overlayType=previous.type;}
- else{host.hidden=true;host.onclick=null;host.onkeydown=null;host.onpointerdown=null;overlayType=null;}
- setInert();refreshHUD();if(previous?.focus?.isConnected&&restore)previous.focus.focus({preventScroll:true});
- if(!overlayType&&currentLine&&!linePaused)renderLine();
-}
-function help(){teaching.manual();}
 function openOutfitter(origin=overlayType==='pause'?'pause':'gameplay'){
  if(previewRequested||isEngineeringDemo(world)||!outfitterUnlocked(world))return;
  cancelMovement();outfitter?.dispose();clearTimeout(saveTimer);
@@ -741,11 +821,16 @@ function p01Control(action){const r=dispatchCommand(world,{type:'P01_GUIDE',acti
 function selectP01Part(type){if(type==='NOT'&&armedGuidePart==='NOT'&&panel==='ventilation'&&p01Guided(world))return true;if(type!=='NOT'||panel!=='ventilation'||practiceContext||!p01Guided(world)||editor.circuit.nodes.some(n=>n.type==='NOT'))return false;if(p01Control('select'))armedGuidePart='NOT';refreshHUD();return true;}
 function clearCurrentPanel(confirmed=false){if(!editor)return;if(editor.damageInspection){editor.endDiagnostic();if(editor.clear()===false){editor.beginDiagnostic();return;}persist(true);panel=null;openPanel('scrubber');return;}if(!confirmed&&panel==='ventilation'&&p01Guided(world)&&editor.circuit.nodes.some(n=>!n.fixed)){document.querySelector('#monitor-host').innerHTML='<section class="test-monitor teaching-window" role="dialog" aria-label="Confirm clear circuit"><h3>Clear your circuit?</h3><p>This returns placed parts and removes their wires. Fixed sensor and fan terminals remain.</p><button class="brass-button" data-action="p01-clear-confirm">CLEAR CIRCUIT</button><button class="brass-button subtle" data-action="p01-clear-cancel">CANCEL</button></section>';return;}editor.clear();armedGuidePart=null;if(panel==='ventilation'&&p01Guided(world))p01Control('workspace');}
 function refreshP01Guidance(){
+ // The complete construction opens its nonmodal demonstration, never an automatic test.
+ if(panel==='ventilation'&&editor&&!practiceContext&&p01ManualRequired(world)&&overlayType==='repair'){
+  const m=p01ManualTest(world),needsStart=!m||!m.rows.length&&m.selected===null;
+  if(needsStart&&testCircuit(panelSpec(world,'ventilation'),editor.circuit).pass){const r=dispatchCommand(world,{type:'P01_GUIDE',action:'begin-test'});if(r.ok){Object.assign(editor.inputs,r.diagnostic?.inputs||{A:0});editor.refresh(editor.inputs,editor.state);persist(true);}}
+ }
  const active=world.room==='engine'&&started&&!practiceContext&&(!panel||panel==='ventilation')&&!introPending&&!power?.active&&!previewRequested&&corePowered(world);const step=active?p01Step(world,{panel:panel==='ventilation',graph:editor?.circuit||world.circuits.ventilation,selected:!!armedGuidePart,testing:!!diagnostic?.active&&!diagnostic.complete,testResult}):null;
- paintP01Guide(document.querySelector('#game'),panel==='ventilation'?editor:null,step);
+ paintP01Guide(document.querySelector('#game'),panel==='ventilation'?editor:null,step);paintP01ManualTest(document.querySelector('#game'),panel==='ventilation'&&!practiceContext?editor:null,world);
  if(!step&&currentLine?.startsWith('p01-guide-')){clearTimeout(lineTimer);currentLine=null;document.querySelector('#dialogue').hidden=true;}
  if(step?.hotspot&&!overlayType&&!presentation?.active&&!hasPendingDiscovery()&&lastWorldGuide!==step.id&&(!currentLine||currentLine.startsWith('p01-guide-'))){lastWorldGuide=step.id;resetLine();currentLine='p01-guide-'+step.id;lineMessages=textPages(step.message,Math.max(90,Math.min(250,Math.round(innerWidth*.25))));document.querySelector('#speaker').textContent='G.R.E.G.';document.querySelector('#line').textContent=lineMessages[0];document.querySelector('#dialogue').hidden=false;lineTimer=setTimeout(advanceLine,12000);}
- let skip=document.querySelector('#p01-skip-world');if(!skip){skip=document.createElement('button');skip.id='p01-skip-world';skip.dataset.action='skip-p01-guide';skip.textContent='SKIP GUIDED TUTORIAL';document.querySelector('.world-footer').append(skip);}skip.hidden=!step||!!overlayType;return step;
+ let skip=document.querySelector('#p01-skip-world');if(!skip){skip=document.createElement('button');skip.id='p01-skip-world';skip.dataset.action='skip-p01-guide';skip.textContent='SKIP GUIDED TUTORIAL';document.querySelector('.world-footer').append(skip);}skip.hidden=!step||!!overlayType||p01ManualRequired(world)&&!!p01ManualTest(world);return step;
 }
 function showMissionBriefing(mandatory=false){
  if(mandatory){showOpeningIntro();return;}
@@ -766,12 +851,12 @@ function continueFromTitle(){
 }
 function title(){
  // A routed New Voyage request must also reveal the real title controls on cancellation.
- if(!startHandled&&curriculumRequested&&new URLSearchParams(location.search).get('start')==='new')titleUnlocked=true;
+ if(!startHandled&&curriculumRequested&&newVoyageRequested)titleUnlocked=true;
  if(previewRequested&&!presentationPreview){started=true;document.querySelector('#title').hidden=true;setInert();return;}
  if(demoRequested&&!isEngineeringDemo(world)){document.querySelector('#title').className='title-screen';document.querySelector('#title').innerHTML='<div class="title-copy"><div class="kicker">ISOLATED ENGINEERING DEMONSTRATION</div><h1>G.R.E.G.</h1><p>Build OR + NOT → NOR using two genuine finite instances.</p><div class="title-actions"><button class="brass-button" data-action="begin-demo">Start isolated NOR workbench</button><button class="brass-button subtle" data-action="exit-demo">Return to saved game</button></div></div>';document.querySelector('#title').hidden=false;setInert();return;}
  if(pilotRequested){document.querySelector('#title').className='title-screen';document.querySelector('#title').innerHTML='<div class="title-copy"><h1>G.R.E.G.</h1><p>ISOLATED INVENTORY PILOT</p><button class="brass-button" data-action="begin">'+(hasCurrentVoyage()?'Return to the Kestrel':'Wake up')+'</button></div>';document.querySelector('#title').hidden=false;setInert();return;}
  const host=document.querySelector('#title');host.className='title-screen retro-title';host.innerHTML=titleMarkup({unlocked:titleUnlocked,canContinue:!presentationPreview&&(hasCurrentVoyage()||hasCurriculumNotebook()),mode:presentationPreview?'PRESENTATION PREVIEW / NO SAVE CHANGES':curriculumRequested?'CURRICULUM VOYAGE':'LEGACY VOYAGE / CURRICULUM AVAILABLE',issue:world.loadIssue||'',protectedSave:!!world.saveProtection?.blocked});host.hidden=false;setInert();fullscreen?.sync();
- if(!startHandled&&((curriculumRequested&&new URLSearchParams(location.search).get('start')==='new')||presentationPreview==='opening')){startHandled=true;titleUnlocked=true;queueMicrotask(()=>hasCurrentVoyage()?actions['new-confirm']():begin());}
+ if(!startHandled&&((curriculumRequested&&newVoyageRequested)||presentationPreview==='opening')){startHandled=true;titleUnlocked=true;queueMicrotask(()=>hasCurrentVoyage()?actions['new-confirm']():begin());}
 }
 async function begin(){
  if((pilotRequested||curriculumRequested)&&(!pilotSession?.active||pilotSession.stale||world.saveProtection?.blocked)){paper('Inventory save is protected.','<p>'+esc(pilotSession?.message||world.loadIssue||'The voyage needs its exclusive save lock.')+'</p>',[{label:'Reload safely',action:'reload'},{label:'Back',action:'back-title'}]);return;}
@@ -784,10 +869,11 @@ async function begin(){
 }
 
 const actions={
+ 'collect-dff-blueprint':()=>{const r=dispatchCommand(world,{type:'ACQUIRE_BLUEPRINT',blueprintId:'bp.dff'});if(!r.ok){feedback(r.error,true);return;}persist(true);paper('D FLIP-FLOP BLUEPRINT SAVED','<p>G.R.E.G.: The schematic is saved with your D flip-flop workstation. Use VIEW SCHEMATIC there to inspect it. Use the nearby D flip-flop workstation. The yellow blueprint shows where to place the basic gates and connect every wire. Then test how the completed component remembers a bit.</p>',[{label:'CONTINUE',action:'close'}],'KESTREL / REGISTRY','memory-blueprint');refreshHUD();},
  outfitter:openOutfitter,settings:()=>settings(),'main-menu':returnToMainMenu,'title-menu':unlockTitle,'title-new':newFromTitle,'title-continue':continueFromTitle,'learn-overview':()=>showMissionBriefing(false),
   'activate-fabricator':activateFabricator,'open-fabricator':()=>{closeOverlay();queueInteraction('fabricator');},
   'investigate-emergency':closeOverlay,'garden-binary-practice':()=>openGardenBinary(true),
-  'continue-dialogue':advanceLine,begin,close:closeOverlay,help,pause,journal,inventory,'current-curriculum':()=>{location.href=location.pathname+'?curriculum=1';},'open-safetycutoff':()=>{closeOverlay();queueInteraction('repair-safetycutoff');},'open-service':()=>{closeOverlay();queueInteraction('repair-scrubber',{intent:'service'});},'inspect-scrubber-history':()=>gardenUI.history(),'grab-emergency-parts':()=>{if(panel!=='scrubber'||!servicePending(world)||serviceState(world).drawerCollected)return;beginScrubberModal();inspectPickup('garden.demorgan-kit');},record:()=>showRecord(),reload:()=>location.reload(),manual:()=>teaching.manual(),drawings:()=>teaching.cabinet(),
+  'continue-dialogue':advanceLine,begin,close:closeOverlay,pause,journal,inventory,'current-curriculum':()=>{location.href=location.pathname+'?curriculum=1';},'open-safetycutoff':()=>{closeOverlay();queueInteraction('repair-safetycutoff');},'open-service':()=>{closeOverlay();queueInteraction('repair-scrubber',{intent:'service'});},'inspect-scrubber-history':()=>gardenUI.history(),'grab-emergency-parts':()=>{if(panel!=='scrubber'||!servicePending(world)||serviceState(world).drawerCollected)return;beginScrubberModal();inspectPickup('garden.demorgan-kit');},record:()=>showRecord(),reload:()=>location.reload(),drawings:()=>teaching.cabinet(),
   'begin-demo':async()=>{world=createDemoSession().world;animations.enter(world);refreshRoom();await begin();openPanel('scrubber');},
   'exit-demo':()=>{presentation?.cancel();location.href=location.pathname;},
   'export-save':()=>{const raw=world.saveProtection?.originalSnapshot||world.foundation.migration?.originalSnapshot;if(!raw)return;const url=URL.createObjectURL(new Blob([raw],{type:'application/json'})),link=document.createElement('a');link.href=url;link.download='greg-original-notebook.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},
@@ -800,9 +886,10 @@ const actions={
   mute:()=>{const r=dispatchCommand(world,{type:'SET_AUDIO_SETTINGS',settings:{muted:!world.muted}});if(!r.ok)return;configureAudio();const b=document.querySelector('[data-action="mute"]');b.innerHTML=svg(world.muted?'mute':'sound');b.setAttribute('aria-label',world.muted?'Enable sound':'Mute sound');persist();},
   test:runTest,monitor,'test-sound':testSound,
   'trash-node':()=>editor?.removeNode(),
+  'p01-test-state':testP01Selected,'p01-manual-engage':engageP01Manual,
   'clear-panel':clearCurrentPanel,'p01-clear-confirm':()=>{document.querySelector('#monitor-host').innerHTML='';clearCurrentPanel(true);},'p01-clear-cancel':()=>{document.querySelector('#monitor-host').innerHTML='';},'skip-p01-guide':()=>{p01Control('skip');armedGuidePart=null;},'p01-workspace-ready':()=>p01Control('workspace'),'continue-opening':advanceOpeningIntro,
   hint:()=>{if(panel&&editor&&!diagnostic?.active)circuitHints?.next();},
-  'close-monitor':()=>{document.querySelector('#monitor-host').innerHTML='';},
+  'close-monitor':()=>{const host=document.querySelector('#monitor-host');host.classList.remove('truth-table-modal');host.innerHTML='';document.querySelector('[data-action="monitor"]')?.focus({preventScroll:true});},
   'new-confirm':()=>paper(isEngineeringDemo(world)?'Reset this demonstration?':'Begin a new voyage?',isEngineeringDemo(world)?'<p>This discards only the temporary NOR workbench. Normal and inventory-pilot saves stay untouched.</p>':'<p>This replaces this voyage’s repairs, Credits, cosmetics, recovered records, and pilot choice. Other voyage notebooks stay separate. Historical saves are kept separately.</p>',[{label:'Keep this voyage',action:'close'},{label:isEngineeringDemo(world)?'Reset demo':'Begin again',action:'new'}],isEngineeringDemo(world)?'ISOLATED DEMO':'NEW VOYAGE','confirm'),
   'back-title':()=>{closeOverlay();title();},
   new:()=>{const muted=world.muted,settings=structuredClone(world.foundation.settings);closeOverlay();presentation?.seen.clear();repairDialogue.length=0;world=demoRequested?createDemoSession().world:curriculumRequested?newRevisedCurriculum():pilotRequested?newInventoryPilot():newWorld();if(pilotSession)pilotSession.bind(world);world.muted=muted;world.foundation.settings={...settings,muted};animations.engineDoor=0;animations.securityDoor=0;animations.fan=0;animations.enter(world);refreshRoom();persist(true);begin();},
@@ -829,9 +916,10 @@ async function boot(){
     world=loadWorld(storage,curriculumRequested?{curriculum:true}:{inventoryPilot:true});pilotSession.bind(world);
     if(!pilotSession.active)world.loadIssue=pilotSession.message;
   }
+  newVoyageRequested=consumeNewVoyageRequest(location.href,history);
   const assets=await new Assets().load();
   panelArt={board:assets.get('serviceBoard').src,gate:assets.get('logicValve').src,input:assets.get('sourceContact').src,output:assets.get('outputContact').src};
-  app.innerHTML=`<section class="game" id="game" aria-label="G.R.E.G. steampunk adventure"><canvas id="room-canvas" class="world-canvas"></canvas><div class="scene-shade"></div><div class="grain"></div><div class="walk-layer" aria-hidden="true"></div><div class="hotspots" id="hotspots" aria-label="Room machinery"></div><button class="edge-nav left" data-edge="-1" aria-label="Walk left toward previous Garden area" hidden><span aria-hidden="true">‹</span><span class="edge-label" aria-hidden="true"></span></button><button class="edge-nav right" data-edge="1" aria-label="Walk right toward next Garden area" hidden><span aria-hidden="true">›</span><span class="edge-label" aria-hidden="true"></span></button><div id="pickup-toast" class="pickup-toast" role="status" aria-live="polite" hidden></div><header class="hud"><div class="location"><small id="room-subtitle"></small><strong id="room-title"></strong></div><nav class="tools" aria-label="Adventure tools">${creditHudMarkup()}<button class="tool" data-action="inventory" title="Satchel (I)" aria-label="Open satchel">${svg('bag')}</button><button class="tool" data-action="manual" title="Engineering Manual" aria-label="Open Engineering Manual">${svg('book')}</button><button class="tool" data-action="mute" title="Sound (M)" aria-label="${world.muted?'Enable sound':'Mute sound'}">${svg(world.muted?'mute':'sound')}</button><button class="tool" data-action="pause" title="Pause (Esc)" aria-label="Pause game">${svg('menu')}</button></nav></header><div class="hover-label" id="hover-label" aria-live="polite"></div><section class="dialogue" id="dialogue" tabindex="0" role="button" aria-label="Continue dialogue" aria-live="polite" hidden><img src="./assets/sprites/greg-terminal.svg" alt=""><strong id="speaker"></strong><p id="line"></p><span class="dismiss">×</span><span class="dialogue-hint">CLICK TO CONTINUE</span></section><footer class="world-footer"><span class="objective" id="objective"></span><small>KESTREL / POINT &amp; CLICK</small></footer><span id="saved" class="saved" role="status"></span><div id="overlay" class="overlay" hidden></div><div id="title" class="title-screen"></div><div id="crash-opening" class="crash-opening" role="dialog" aria-label="KESTREL awakening" hidden></div><div class="transition" id="transition"></div><div id="presentation-host" class="presentation-host" hidden></div><div id="repair-response" class="repair-response" role="status" hidden></div>${previewRequested?'<div class="demo-banner">ENVIRONMENT PREVIEW · READ ONLY · A/D OR EDGE ARROWS · NO SAVE CHANGES</div>':''}${demoRequested?'<div class="demo-banner">DEMO · TEMPORARY SESSION · NO SAVED VOYAGE CHANGES</div>':''}${pilotRequested||curriculumRequested?'<aside id="pilot-save-status" class="pilot-save-status" role="alert" hidden><span></span><button class="brass-button" data-action="reload">Reload safely</button></aside>':''}</section>`;
+  app.innerHTML=`<section class="game" id="game" aria-label="G.R.E.G. steampunk adventure"><canvas id="room-canvas" class="world-canvas"></canvas><div class="scene-shade"></div><div class="grain"></div><div class="walk-layer" aria-hidden="true"></div><div class="hotspots" id="hotspots" aria-label="Room machinery"></div><button class="edge-nav left" data-edge="-1" aria-label="Walk left toward previous Garden area" hidden><span aria-hidden="true">‹</span><span class="edge-label" aria-hidden="true"></span></button><button class="edge-nav right" data-edge="1" aria-label="Walk right toward next Garden area" hidden><span aria-hidden="true">›</span><span class="edge-label" aria-hidden="true"></span></button><div id="pickup-toast" class="pickup-toast" role="status" aria-live="polite" hidden></div><header class="hud"><div class="location"><small id="room-subtitle"></small><strong id="room-title"></strong></div><nav class="tools" aria-label="Adventure tools">${creditHudMarkup()}<button class="tool" data-action="inventory" title="Satchel (I)" aria-label="Open satchel">${svg('bag')}</button><button class="tool" data-action="mute" title="Sound (M)" aria-label="${world.muted?'Enable sound':'Mute sound'}">${svg(world.muted?'mute':'sound')}</button><button class="tool" data-action="pause" title="Pause (Esc)" aria-label="Pause game">${svg('menu')}</button></nav></header><div class="hover-label" id="hover-label" aria-live="polite"></div><section class="dialogue" id="dialogue" tabindex="0" role="button" aria-label="Continue dialogue" aria-live="polite" hidden><img src="./assets/sprites/greg-terminal.svg" alt=""><strong id="speaker"></strong><p id="line"></p><span class="dismiss">×</span><span class="dialogue-hint">CLICK TO CONTINUE</span></section><footer class="world-footer"><span class="objective" id="objective"></span><small>KESTREL / POINT &amp; CLICK</small></footer><span id="saved" class="saved" role="status"></span><div id="overlay" class="overlay" hidden></div><div id="title" class="title-screen"></div><div id="crash-opening" class="crash-opening" role="dialog" aria-label="KESTREL awakening" hidden></div><div class="transition" id="transition"></div><div id="presentation-host" class="presentation-host" hidden></div><div id="repair-response" class="repair-response" role="status" hidden></div>${previewRequested?'<div class="demo-banner">ENVIRONMENT PREVIEW · READ ONLY · A/D OR EDGE ARROWS · NO SAVE CHANGES</div>':''}${demoRequested?'<div class="demo-banner">DEMO · TEMPORARY SESSION · NO SAVED VOYAGE CHANGES</div>':''}${pilotRequested||curriculumRequested?'<aside id="pilot-save-status" class="pilot-save-status" role="alert" hidden><span></span><button class="brass-button" data-action="reload">Reload safely</button></aside>':''}</section>`;
   fullscreen=new FullscreenDisplay(app);
   // Anchor speech to the actual HUD, including wrapped room names and narrow screens.
   const game=document.querySelector('#game'),hud=game.querySelector('.hud');
@@ -842,15 +930,15 @@ async function boot(){
   crash=new CrashOpening(document.querySelector('#crash-opening'),{sound:id=>audio.effect(id),reduced:()=>reduced,finish:()=>{cancelMovement();setInert();refreshHUD();document.querySelector('[data-hotspot="'+CORE_SWITCH_ID+'"]')?.focus({preventScroll:true});}});
   presentation=new DiscoveryPresentation(document.querySelector('#presentation-host'),{effect:(...args)=>audio.effect(...args),reduced:()=>reduced,onClose:resumeDiscoveryBoard,onComplete:completeDiscovery});
   installPopupPagination(document.body);
-  teaching=new TeachingUI({openManual:openEngineeringManual,getWorld:()=>world,getEditor:()=>editor,dispatch:c=>dispatchCommand(world,c),feedback,paper,audio,present,speak:sayTeaching,openPractice:id=>openPanel(id,{practice:true}),openProduction:id=>openPanel(id),blankBuild:id=>{const graph=structuredClone(world.circuits[id]);graph.nodes=graph.nodes.filter(n=>n.fixed||n.equipment);graph.wires=[];const r=editCircuit(world,id,graph);if(r.ok){present(r.events);openPanel(id);}else feedback(r.error,true);}});
+  teaching=new TeachingUI({getWorld:()=>world,getEditor:()=>editor,dispatch:c=>dispatchCommand(world,c),feedback,paper,audio,present,speak:sayTeaching,openPractice:id=>openPanel(id,{practice:true}),openProduction:id=>openPanel(id),blankBuild:id=>{const graph=structuredClone(world.circuits[id]);graph.nodes=graph.nodes.filter(n=>n.fixed||n.equipment);graph.wires=[];const r=editCircuit(world,id,graph);if(r.ok){present(r.events);openPanel(id);}else feedback(r.error,true);}});
   gardenUI=new GardenUI({getWorld:()=>world,send:c=>{const r=dispatchCommand(world,c);if(r.ok)persist(true);else feedback(r.error,true);return r;},paper,feedback});
   teaching.demorgan=()=>gardenUI.lesson();
   configureAudio();
   outfitterAssets=assets;const renderer=new Renderer(document.querySelector('#room-canvas'),assets,{visual:engineerVisual});animations.enter(world);refreshRoom();title();
   if(DEVELOPMENT_BUILD)document.addEventListener('keydown',e=>{if(e.ctrlKey&&e.shiftKey&&e.key.toLowerCase()==='d'&&!e.repeat&&!e.target.closest('input,textarea,select,[contenteditable="true"]')){e.preventDefault();e.stopImmediatePropagation();if(developer)developer.toggle();else{const u=new URL(location.href);u.searchParams.set('dev','1');for(const key of ['engineeringDemo','inventoryPilot','environmentPreview','presentationPreview'])u.searchParams.delete(key);if(isEarly(world))u.searchParams.set('curriculum','1');location.assign(u.href);}}},{capture:true});
   if(developer){
-    const replace=(next,openId=null)=>{if(manual)closeManual(false);
-      scrubberModal=null;armedGuidePart=null;lastWorldGuide=null;gardenEmergency.cancel();gardenBinary?.dispose();gardenBinary=null;dataConsole?.dispose();dataConsole=null;clearTimeout(saveTimer);clearTimeout(lineTimer);diagnostic?.dispose(false);diagnostic=null;editor?.resizeObserver?.disconnect();editor?.endDiagnostic();editor=null;panel=null;practiceContext=null;presentation?.cancel(false);repairDialogue.length=0;resetLine();introPending=false;crash.active=false;crash.releaseInputs();power.active=false;audio.setStartupHum(null);travelEpoch++;transitioning=false;cancelMovement();overlayType=null;overlayReturnFocus=null;
+    const replace=(next,openId=null)=>{
+      scrubberModal=null;armedGuidePart=null;lastWorldGuide=null;gardenEmergency.cancel();launchResumeSuppressed=false;flightEditor?.dispose();flightEditor=null;launchSequence?.dispose();launchSequence=null;memoryExperiment?.dispose();memoryExperiment=null;gardenBinary?.dispose();gardenBinary=null;dataConsole?.dispose();dataConsole=null;clearTimeout(saveTimer);clearTimeout(lineTimer);diagnostic?.dispose(false);diagnostic=null;editor?.resizeObserver?.disconnect();editor?.endDiagnostic();editor=null;panel=null;practiceContext=null;presentation?.cancel(false);repairDialogue.length=0;resetLine();introPending=false;crash.active=false;crash.releaseInputs();power.active=false;audio.setStartupHum(null);travelEpoch++;transitioning=false;cancelMovement();overlayType=null;overlayReturnFocus=null;
       document.querySelector('#overlay').hidden=true;document.querySelector('#overlay').innerHTML='';document.querySelector('#dialogue').hidden=true;document.querySelector('#crash-opening').hidden=true;document.querySelector('#transition').classList.remove('active');
       world=next;pilotSession=developer.writerFor(world);pilotSession.bind(world);started=true;titleUnlocked=true;document.querySelector('#title').hidden=true;animations.enter(world);configureAudio();refreshRoom();setInert();if(openId)openPanel(openId);
     };
@@ -864,7 +952,7 @@ async function boot(){
     if(developer?.blocksGame)return;
     if(crash?.blocksInput){e.preventDefault();e.stopPropagation();if(crash.active)crash.advance();return;}
     if(!started&&!overlayType&&e.target.closest('.retro-title')&&!titleUnlocked){unlockTitle();return;}
-    const action=e.target.closest('[data-action]');if(crash?.active||power?.active)return;if(action&&!corePowered(world)&&!['begin','mute','new','new-confirm','close','back-title','export-save','reload','title-menu','title-new','title-continue','learn-overview','pause','settings','test-sound','main-menu','current-curriculum'].includes(action.dataset.action))return;if(diagnostic?.active&&action&&action.dataset.action!=='close')return;if(action){if(action.dataset.action==='continue-opening'&&e.detail>1)return;if(action.dataset.action==='continue-dialogue'&&(e.detail>1||action.dataset.dialogueTurn!==String(dialogueTurn)))return;if(previewRequested&&!['close','mute','pause','inventory','journal','test-sound','learn-overview','main-menu','settings'].includes(action.dataset.action)&&!(presentationPreview&&['begin','title-menu','title-new','title-continue'].includes(action.dataset.action)))return;if(!['trash-node','clear-panel','test','mute','test-sound'].includes(action.dataset.action)&&!action.dataset.action.startsWith('collect-'))audio.effect();actions[action.dataset.action]?.();return;}
+    const action=e.target.closest('[data-action]');if(crash?.active||power?.active)return;if(action&&!corePowered(world)&&!['begin','mute','new','new-confirm','close','back-title','export-save','reload','title-menu','title-new','title-continue','learn-overview','pause','settings','test-sound','main-menu','current-curriculum'].includes(action.dataset.action))return;if(diagnostic?.active&&action&&action.dataset.action!=='close')return;if(action){if(['continue-opening','p01-test-state','p01-manual-engage'].includes(action.dataset.action)&&e.detail>1)return;if(action.dataset.action==='continue-dialogue'&&(e.detail>1||action.dataset.dialogueTurn!==String(dialogueTurn)))return;if(previewRequested&&!['close','mute','pause','inventory','journal','test-sound','learn-overview','main-menu','settings'].includes(action.dataset.action)&&!(presentationPreview&&['begin','title-menu','title-new','title-continue'].includes(action.dataset.action)))return;if(!['trash-node','clear-panel','test','mute','test-sound'].includes(action.dataset.action)&&!action.dataset.action.startsWith('collect-'))audio.effect();actions[action.dataset.action]?.();return;}
     const edge=e.target.closest('[data-edge]');if(edge){navigate(Number(edge.dataset.edge));return;}
     const part=e.target.closest('[data-part]');if(part&&editor){if(!selectP01Part(part.dataset.part))editor.add(part.dataset.part);return;}
     const hotspot=e.target.closest('[data-hotspot]');if(hotspot){queueInteraction(hotspot.dataset.hotspot);return;}
@@ -881,9 +969,8 @@ async function boot(){
     if(developer?.blocksGame)return;
     if(crash?.keyDown(e)){e.preventDefault();return;}
     if(overlayType&&e.key==='Tab'){const list=[...document.querySelectorAll('#overlay button:not(:disabled),#overlay input,#overlay select,#overlay [tabindex="0"]')].filter(x=>!x.closest('[inert]')&&x.getClientRects().length);const index=list.indexOf(document.activeElement);if(list.length&&((e.shiftKey&&index<=0)||(!e.shiftKey&&index===list.length-1))){e.preventDefault();list[e.shiftKey?list.length-1:0].focus();}return;}
-    if(overlayType==='manual'){if(e.key==='Escape'){e.preventDefault();closeOverlay();}else if(['Delete','Backspace'].includes(e.key))e.preventDefault();return;}
     if(!started){if(overlayType){if(e.key==='Escape'){e.preventDefault();closeOverlay();}return;}if(!titleUnlocked&&opensTitleMenu(e)&&!pilotRequested&&!demoRequested){e.preventDefault();unlockTitle();}return;}
-    if(['pause','settings','outfitter','manual'].includes(overlayType)&&e.key==='Escape'){e.preventDefault();closeOverlay();return;}
+    if(['pause','settings','outfitter'].includes(overlayType)&&e.key==='Escape'){e.preventDefault();closeOverlay();return;}
     if(gardenEmergency.active&&gardenEmergency.phase!=='warning')return;
     if(power?.active)return;
     if(overlayType==='story-conversation'&&e.key==='Escape'){e.preventDefault();if(['scrubber-demorgan-discovery','garden-exit-fault'].includes(currentLine)){advanceLine();return;}resetLine();overlayType='dialogue-cancelled';closeOverlay();return;}
@@ -911,8 +998,10 @@ async function boot(){
   function frame(now){
     const introDelta=Math.max(0,(now-last)/1000),dt=Math.min(.05,introDelta);last=now;
     if(!document.hidden){
+      if(started&&!developer?.blocksGame&&!overlayType&&!launchResumeSuppressed&&!power?.active&&!crash?.active&&world.room==='flightdeck'&&flightOperational(world)&&flightProgram(world).launch!=='ready')openFlightLaunch();
+      if(!developer?.blocksGame)launchSequence?.tick(dt);
       if(!developer?.blocksGame){crash?.tick(introDelta,performance.now());power?.tick(dt);}animations.power=power?.active?power.view:null;if(!developer?.blocksGame){resumePendingDiscoveries();resumeMilestoneStory();}
-      if(started&&!developer?.blocksGame&&overlayType!=='pause'&&overlayType!=='settings'&&overlayType!=='manual'&&overlayType!=='confirm'&&overlayType!=='outfitter'){
+      if(started&&!developer?.blocksGame&&overlayType!=='pause'&&overlayType!=='settings'&&overlayType!=='confirm'&&overlayType!=='outfitter'){
         if(isEarly(world)&&world.room==='life'&&!overlayType&&!presentation?.active&&(!pendingInteraction||pendingInteraction==='forward')&&!currentLine&&!repairDialogue.length&&!hasPendingDiscovery()){
 
           if(!gardenEmergency.active&&servicePending(world)&&!serviceState(world).failureAnnounced)showGardenEmergency();
@@ -928,7 +1017,7 @@ async function boot(){
         if(!wasStable&&has(world,'pressure_stable')){audio.effect('door');say('stable');persist(true);}
         if(pendingInteraction){const h=roomHotspots(world,animations.companion).find(h=>h.id===pendingInteraction),valid=h&&queuedRoom===world.room&&(!h.pickupId||pickupAvailability(world,h.pickupId).state===queuedPickupState);if(!valid)cancelMovement();else if(!animations.actor.walking&&!overlayType&&!presentation?.active){const id=pendingInteraction,intent=queuedIntent;cancelMovement();if(intent==='service')openPanel('scrubber');else inspectObject(id);}}
       }else animations.time+=dt;
-      if(now-lastPaint>32){outfitter?.tick(dt);renderer.draw(world,animations,{reduced,speaking:!!currentLine&&!linePaused,reaction:reactions.current(),worldVisible:started&&!overlayType&&!presentation?.active&&!transitioning&&!introPending&&!power?.active});refreshHUD();audio.setDucked(!!currentLine&&!linePaused||!!presentation?.active||!!document.querySelector('.teaching-window'));if(corePowered(world)&&!power?.active)audio.update(world,animations.time);lastPaint=now;}
+      if(now-lastPaint>32){outfitter?.tick(dt);renderer.draw(world,animations,{reduced,speaking:!!currentLine&&!linePaused,reaction:reactions.current(),worldVisible:started&&!overlayType&&!presentation?.active&&!transitioning&&!introPending&&!power?.active});refreshHUD();audio.setDucked(!!currentLine&&!linePaused||!!presentation?.active||!!document.querySelector('.teaching-window'));if(corePowered(world)&&!power?.active)audio.update(world,animations.time,{active:started,musicMood:overlayType==='flight-launch'?'ending':null});lastPaint=now;}
       if(started&&!previewRequested&&now-lastSave>2200){saveCurrentWorld();lastSave=now;}
     }
     requestAnimationFrame(frame);

@@ -1,3 +1,4 @@
+import {ACTIVITY_COPY} from './dialogue-copy.js';
 import {advanceChallenge,startChallenge,validateChallenges} from './binary-challenges.js';
 import {galleryEnabled,splitGallery} from './curriculum-profile.js';
 export const SIGNED_BINARY_ID='gallery.signed-binary';
@@ -5,15 +6,7 @@ export const signedValue=bits=>bits>=8?bits-16:bits;
 export const signedTutorialComplete=w=>w.foundation?.curriculum?.concepts?.['decoder.signed']===true;
 export const signedTutorialSatisfied=w=>signedTutorialComplete(w)||w.foundation?.dataInspector?.signedBinaryLegacy===true||w.machines?.cryo_signed?.certified===true;
 export const signedTutorialRequired=w=>galleryEnabled(w)&&w.foundation.curriculum.signedLessonVersion===1&&!signedTutorialSatisfied(w);
-export const SIGNED_INTRO_MESSAGES=Object.freeze([
- "All four bits are ON. As an unsigned number, they're worth 8 + 4 + 2 + 1.",
- "That's 15. But the same four bits can mean something completely different.",
- null,
- "See that? The bits didn't change, but the number went from 15 to −1.",
- "In a signed four-bit number, the leftmost bit has a negative weight: −8 instead of +8.",
- "So 1111 becomes −8 + 4 + 2 + 1 = −1. Same bits. Different interpretation.",
- "Unsigned numbers can't represent negatives. Signed numbers can—but they give up some positive range."
-]);
+export const SIGNED_INTRO_MESSAGES=Object.freeze([ACTIVITY_COPY.signed.Introduction,ACTIVITY_COPY.signed['Demonstration 1'],null,ACTIVITY_COPY.signed['Demonstration 3'],"In a signed four-bit number, the leftmost bit has a negative weight: −8 instead of +8.",ACTIVITY_COPY.signed['Demonstration 4'],"Unsigned numbers can't represent negatives. Signed numbers can—but they give up some positive range."]);
 export const SIGNED_COMPARISON_CONTROLS=Object.freeze([{action:'continue-intro'},{action:'continue-intro'},{action:'mode',value:'signed'},...Array.from({length:4},()=>({action:'continue-intro'}))].map(Object.freeze));
 export const guidedSignedExplore=s=>s.stage==='explore'&&s.introduction!==undefined&&s.introduction<7;
 export const freshSignedBinary=({guided=true}={})=>({version:1,challengeVersion:2,challenge:0,stage:'explore',bits:guided?15:0,mode:'unsigned',exploredMask:0,readCorrect:false,builtCorrect:false,...(guided?{introduction:0}:{})});

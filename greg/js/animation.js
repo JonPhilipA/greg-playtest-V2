@@ -8,12 +8,12 @@ import {fabricatorActive} from './fabrication.js';
 import {createCompanion,updateCompanion} from './companion.js';
 import {clampWorldX,cameraFromActor,followCamera,environmentWidth} from './exploration.js';
 import {canAdvance,CAMPAIGN_ROOMS,nandDoors,nandPhase} from './campaign.js';
-// The Garden's unlocked hatch waits for the scripted exit attempt. Workshop doors follow the surge sequence.
+// Garden calibration physically opens its hatch; travel still waits for the one-time service event.
 function forwardTarget(w,nand){
  if(nand)return nand.forward;
  if(w.room==='bridge')return Number(flightReady(w));
  const garden=w.room==='life'&&gardenExitPhase(w);
- return Number(garden?garden==='released':!!CAMPAIGN_ROOMS[w.room]&&canAdvance(w,w.room));
+ return Number(garden?(garden==='ready'||garden==='released'):!!CAMPAIGN_ROOMS[w.room]&&canAdvance(w,w.room));
 }
 export class Animations {
   constructor(){this.time=0;this.fan=0;this.engineDoor=0;this.securityDoor=0;this.nandBackDoor=1;this.actor={x:247,target:247,facing:1,walking:false};}

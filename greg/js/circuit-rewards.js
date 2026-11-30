@@ -4,9 +4,9 @@ export const creditAmount=value=>new Intl.NumberFormat('en-US',{maximumFractionD
 export function circuitRewardPreview(w,id,{practice=false}={}){
  const service=isEarly(w)&&id==='scrubber'&&serviceState(w)?.triggered,key=service?SERVICE_ID:id;
  const configuration=PUZZLE_REWARDS[id];
- // The exact campaign budget consists of the 29 numbered repairs. Historical
- // unnumbered payouts remain in receipts; practice and maintenance are not farmable.
- if(practice||service||id==='ripple_adder'&&(w.foundation.curriculum.rippleLegacy||w.circuits[id]?.configuration?.rippleStage===2)||!configuration||w.foundation.credits?.claims?.[key]||w.machines[id]?.certified)return null;
+ // P18 is an uncredited tutorial. Historical payouts remain in receipts;
+ // practice and maintenance are not farmable.
+ if(practice||service||id==='ripple_adder'&&(w.foundation.curriculum.rippleLegacy||w.circuits[id]?.configuration?.rippleStage===2)||!configuration||configuration.base===0||w.foundation.credits?.claims?.[key]||w.machines[id]?.certified)return null;
  const usage=w.foundation.hintUsage,keys=Object.keys(usage?.revealed||{}),used=keys.some(k=>(k===key||k.startsWith(key+':'))&&usage.revealed[k])||Boolean(service&&serviceState(w).hintIndex>0);
  // An old save without coverage cannot prove an independent solution. Preserve its
  // progress and offer the base preview only; never invent historical hint eligibility.

@@ -1,3 +1,4 @@
+import {PUZZLE_COPY} from './dialogue-copy.js';
 import {subtractorCircuit} from './subtractor.js';
 import {rippleCircuit} from './ripple-adder.js';
 import {isDataConsole,DATA_SPECS} from './data-consoles.js';
@@ -9,7 +10,7 @@ import {evaluate,step} from './simulator.js';
 
 export const LESSON_STAGES=Object.freeze(['INVESTIGATE','LEARN','PRACTICE','BUILD','TEST','APPLY']);
 const notes={cryo_signed:['Signed and unsigned interpretation',REPAIRS.cryo_signed.explanation],pressure_width:['Bit widths and unsigned ranges',REPAIRS.pressure_width.explanation],hull:['Majority logic','At least two sensors must report damage. AB OR AC OR BC includes three HIGH reports. Unlike XOR disagreement, one HIGH report is insufficient.'],sensordiff:['XOR · disagreement','XOR means exclusive OR: its output is 1 when the two inputs are different. Equal sensor readings (00 or 11) keep the warning off. Different readings (01 or 10) turn it on. Install the recovered physical XOR gate.'],xorfab:['XOR construction','Share NAND(A,B), create a branch from each input and the shared result, then NAND those branches. Four physical NANDs can construct exclusive OR.'],ventilation:['NOT','An inverter swaps 0 and 1. INHIBIT is a stop request; invert it to run the fan.'],security:['AND','An AND interlock requires both permissions. One HIGH input alone must not open the hatch.'],alarm:['OR','An OR alarm responds to either warning, including both together.'],scrubber:['NOR','Combine OR with inversion. Either inhibit stops the scrubber; only 00 permits it.'],nandnot:['NOT','Feed the same input into both NAND pins to invert it.'],nandand:['AND','NAND inverts AND. Invert that result with a second tied-input NAND.'],nandor:['OR','Invert each input with NAND, then combine the inverted inputs with NAND.']};
-export function lessonDefinition(id,w){const p=w&&isDataConsole(id,w.circuits?.[id])?DATA_SPECS[id]:Object.hasOwn(REPAIRS,id)?REPAIRS[id]:null;return p?{id,title:p.title,concept:notes[id]?.[0]||p.title,text:notes[id]?.[1]||p.explanation||p.problem,requirement:p.spec,stages:LESSON_STAGES}:null;}
+export function lessonDefinition(id,w){const p=w&&isDataConsole(id,w.circuits?.[id])?DATA_SPECS[id]:Object.hasOwn(REPAIRS,id)?REPAIRS[id]:null;return p?{id,title:p.title,concept:notes[id]?.[0]||p.title,text:(PUZZLE_COPY[id]?(w?.machines[id]?.certified?PUZZLE_COPY[id].completion:PUZZLE_COPY[id].intro[1]):null)||notes[id]?.[1]||p.explanation||p.problem,requirement:p.spec,stages:LESSON_STAGES}:null;}
 export function recordLesson(w,id,stage,{path}={}){
  if(!lessonDefinition(id,w)||!LESSON_STAGES.includes(stage))throw Error('Unknown lesson or stage.');
  const previous=w.foundation.lessonProgress[id]||{stage:'INVESTIGATE',visited:[],path:'independent'};

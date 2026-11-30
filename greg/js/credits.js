@@ -35,7 +35,7 @@ export function awardRepairCredits(w,id,transactionId,quote,{previouslyApplied=f
  if(previouslyApplied){historical(c,repairKey);return null;}
  const application=repairKey===SERVICE_ID?serviceState(w)?.application:w.foundation.applications[id];
  if(!w.machines[id]?.certified||application?.transactionId!==transactionId)throw Error('Credits require the committed repair application.');
- const configuration=PUZZLE_REWARDS[id];if(!quote||repairKey!==id||!configuration)return null;
+ const configuration=PUZZLE_REWARDS[id];if(!quote||repairKey!==id||!configuration||configuration.base===0)return null;
  if(quote.base!==configuration.base||!amount(quote.bonus)||![0,noHintsCredits(configuration.base)].includes(quote.bonus)||!amount(quote.milestone)||!amount(quote.total)||quote.total!==quote.base+quote.bonus+quote.milestone||quote.total===0)throw Error('Invalid repair credit amount.');
  const m=configuration.milestone;
  if(quote.milestone>0&&(!m||m.id!==quote.milestoneId||m.amount!==quote.milestone))throw Error('Invalid milestone reward.');
@@ -55,4 +55,14 @@ export function deductAuthorizedCredits(w,{purchaseId,amount:cost},{authorize}={
  const authorizationId=authorize({purchaseId,amount:cost,world:w});if(!key(authorizationId))throw Error('Purchase was not authorized.');
  if(!canAffordCredits(w,cost))throw Error('Insufficient KESTREL Credits.');
  c.spends[purchaseId]={purchaseId,amount:cost,authorizationId};c.balance-=cost;validateCredits(c);return {balance:c.balance,spent:cost};
+}
+
+/** The blueprint-led Memory Core earns its base reward only on explicit final engagement. */
+export function awardMemoryCredits(w,transactionId){
+ const key='memory.dff',s=w.foundation.dataInspector.dff,c=w.foundation.credits;validateCredits(c);
+ if(c.claims[key])return null;
+ if(s?.version!==2||!s.engaged||s.completion?.transactionId!==transactionId||!s.complete||!w.foundation.dataInspector.dffConstruction?.verified)throw Error('Finish construction and all four memory observations before engagement.');
+ const base=PUZZLE_REWARDS.memory.base;if(!amount(c.balance+base))throw Error('Invalid credit balance.');
+ const previousBalance=c.balance,receipt={kind:'earned',economyVersion:ECONOMY_VERSION,repairKey:key,completionId:transactionId+':memory.dff',base,bonus:0,milestone:0,total:base};
+ c.claims[key]=receipt;c.balance+=base;validateCredits(c);return {...receipt,amount:base,previousBalance,balance:c.balance};
 }

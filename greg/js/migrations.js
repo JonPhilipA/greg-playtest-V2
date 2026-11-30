@@ -1,7 +1,9 @@
+import {validateFlightProgram,flightMissionComplete} from './flight-program.js';
 import {initializeArithmetic} from './arithmetic-curriculum.js';
 import {awardRepairCredits} from './credits.js';
 import {restoreOutfitter} from './outfitter-state.js';
 import {restoreCredits} from './credits.js';
+import {validateMemoryLesson} from './memory-lesson.js';
 import {validateSignedBinary} from './signed-binary.js';
 import {validateP01Guide} from './p01-guide.js';
 import {validateGardenDecoder} from './garden-decoder.js';
@@ -102,5 +104,5 @@ export function migrateSnapshot(raw,{restoreLegacy}){
   // Package1 records eligibility only. No finite instances, schematics or manufacturing rights are issued.
   if(p.schemaVersion!==3){f.fabrication.nand=false;f.components={introduced:{},discovered:{},certified:{}};f.blueprints={acquired:{},preferences:{}};}
   f.endingHistory=Array.from(new Set([...(Array.isArray(f.endingHistory)?f.endingHistory:[]),...(w.ending?[w.ending]:[])]));
-  restoreComponentEvidence(w);restoreBlueprints(w);restoreEarlyState(w);restoreFabrication(w);inferComponentDiscoveries(w);restoreDecoderStages(w);restoreGalleryStages(w);validateGardenDecoder(w);validateP01Guide(w);validateSignedBinary(w);restoreCredits(w,p.foundation?.credits);restoreOutfitter(w,p.foundation?.outfitter);if(f.curriculum.arithmeticGrandfathered)awardRepairCredits(w,'twos_complement','historical-arithmetic',null,{previouslyApplied:true});return w;
+  restoreComponentEvidence(w);restoreBlueprints(w);restoreEarlyState(w);restoreFabrication(w);inferComponentDiscoveries(w);restoreDecoderStages(w);restoreGalleryStages(w);validateGardenDecoder(w);validateP01Guide(w);validateSignedBinary(w);validateMemoryLesson(w);validateFlightProgram(w);if(flightMissionComplete(w))f.endingHistory=[...new Set([...f.endingHistory,'flight-program'])];restoreCredits(w,p.foundation?.credits);restoreOutfitter(w,p.foundation?.outfitter);if(f.curriculum.arithmeticGrandfathered)awardRepairCredits(w,'twos_complement','historical-arithmetic',null,{previouslyApplied:true});return w;
 }

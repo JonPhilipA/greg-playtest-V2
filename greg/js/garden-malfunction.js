@@ -14,3 +14,6 @@ export function advanceGardenStress(a,w,dt,reduced=false){
  if(Math.abs(a.gardenStress-target)<.002)a.gardenStress=target;
  if(Number.isFinite(a.scrubberFailureTime))a.scrubberFailureTime+=Math.max(0,dt);
 }
+
+/** Brief impact only; reduced motion and restored notebooks have no shake. */
+export function gardenImpactOffset(a,reduced=false){const age=a.scrubberFailureTime??Infinity,strength=reduced?0:Math.max(0,1-age/.38)*1.25;return {x:Math.sin(age*93)*strength||0,y:Math.sin(age*71)*strength*.6||0};}

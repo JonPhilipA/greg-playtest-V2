@@ -1,3 +1,5 @@
+import {flightProgramCommand} from './flight-program.js';
+import {memoryLessonCommand,MEMORY_ACTIVITY,REG4_BLUEPRINT} from './memory-lesson.js';
 import {validateAluShape} from './alu-foundation.js';
 import {validateSubtractorShape} from './subtractor.js';
 import {validateRippleShape} from './ripple-adder.js';
@@ -9,9 +11,9 @@ import {campaignRecord} from './campaign.js';
 import {signedBinaryCommand} from './signed-binary.js';
 import {galleryStageProgress,verifyGalleryStage,invalidateGalleryStages} from './gallery-data-stages.js';
 import {galleryEnabled} from './curriculum-profile.js';
-import {p01GuideCommand} from './p01-guide.js';
+import {p01GuideCommand,p01ManualRequired,p01ManualPassed,resetP01Manual,noteP01ManualInput} from './p01-guide.js';
 import {gardenDecoderCommand} from './garden-decoder.js';
-import {decoderProgress,verifyDecoderStage,invalidateDecoderStages} from './decoder-stages.js';
+import {decoderProgress,verifyDecoderStage,invalidateDecoderStages,acknowledgeDecoderTransition} from './decoder-stages.js';
 import {isDataConsole,validateDataShape} from './data-consoles.js';
 import {corePowered,hasOpening,CORE_SWITCH_ID} from './opening-state.js';
 import {fabricationCommand,reconcileFabricatedEdit,installFabricated,validateFabrication,ensureAutomaticSupply} from './fabrication.js';
@@ -46,7 +48,7 @@ export function executeCommand(state,command,runtime){
   if(command.expectedRevision!==undefined&&command.expectedRevision!==state.foundation.revision)return failure(state,'The notebook changed. Reload the current state before retrying.');
   if(!corePowered(state)&&!['ACK_CRASH','ACTIVATE_EMERGENCY_CORE','SET_AUDIO_SETTINGS'].includes(command.type))return failure(state,'Activate G.R.E.G. at the emergency core switch first.');
   if(FUTURE_COMMANDS.includes(command.type))return failure(state,'This command belongs to a later implementation package.');
-  const allowed=new Set(['BUY_COSMETIC','EQUIP_COSMETIC','MARK_MISSION_BRIEFING','ACK_CRASH','ACTIVATE_EMERGENCY_CORE','INVESTIGATE_PUZZLE','INSPECT','EDIT_CIRCUIT','TEST_CIRCUIT','APPLY_REPAIR','TOGGLE_INPUT','SET_DIAGNOSTIC','VERIFY_DECODER_STAGE','VERIFY_GALLERY_STAGE','GARDEN_BINARY_CONTROL','SIGNED_BINARY_CONTROL','CONVERTER_CONTROL','ADVANCE_RIPPLE','ASCII_CONTROL','P01_GUIDE','ADVANCE_OPENING_INTRO','TAKE_PASS','AUTHORIZE','RECOVER_LOG','RECOVER_RECORD','TRAVEL','FINISH_FLIGHT']);
+  const allowed=new Set(['BUY_COSMETIC','EQUIP_COSMETIC','MARK_MISSION_BRIEFING','ACK_CRASH','ACTIVATE_EMERGENCY_CORE','INVESTIGATE_PUZZLE','INSPECT','EDIT_CIRCUIT','TEST_CIRCUIT','APPLY_REPAIR','TOGGLE_INPUT','SET_DIAGNOSTIC','VERIFY_DECODER_STAGE','ACK_DECODER_TRANSITION','VERIFY_GALLERY_STAGE','GARDEN_BINARY_CONTROL','SIGNED_BINARY_CONTROL','MEMORY_DFF_CONTROL','FLIGHT_PROGRAM_CONTROL','CONVERTER_CONTROL','ADVANCE_RIPPLE','ASCII_CONTROL','P01_GUIDE','ADVANCE_OPENING_INTRO','TAKE_PASS','AUTHORIZE','RECOVER_LOG','RECOVER_RECORD','TRAVEL','FINISH_FLIGHT']);
   for(const type of ['SET_CIRCUIT_HINT','RECORD_CONSOLE_HINT','ADVANCE_LESSON','ACQUIRE_BLUEPRINT','SET_BLUEPRINT_VIEW','SET_AUDIO_SETTINGS','MARK_PRESENTATION_SEEN','TRIGGER_SCRUBBER_FAILURE','ACK_SERVICE_WARNING','INSPECT_SERVICE_CIRCUIT','START_SERVICE_REPLACEMENT','SERVICE_HINT','ACK_DEMORGAN','ACTIVATE_FABRICATOR','FABRICATE_COMPONENT'])allowed.add(type);
   if(!allowed.has(command.type)&&!INVENTORY_COMMANDS.includes(command.type))return failure(state,'Unknown game command.');
   try{
@@ -73,7 +75,7 @@ export function executeCommand(state,command,runtime){
     }
     if(['ACTIVATE_FABRICATOR','FABRICATE_COMPONENT'].includes(command.type)){const result=fabricationCommand(w,command,transactionId);if(result.duplicate)return {ok:true,state,events:[],...result};f.revision=revision;event(result.activated?'fabrication.activated':'fabrication.completed',result);return {ok:true,state:w,events,transactionId,...result};}
     const accessible=()=>puzzleAvailability(command.type==='EDIT_CIRCUIT'&&command.compatibility&&w.discovered.includes(p.roomId)?{...w,room:p.roomId}:w,id,{allowAdjacent:command.compatibility===true,requireInvestigation:true});
-    if(['INVESTIGATE_PUZZLE','EDIT_CIRCUIT','TEST_CIRCUIT','APPLY_REPAIR','TOGGLE_INPUT','SET_DIAGNOSTIC','ADVANCE_LESSON','SET_BLUEPRINT_VIEW','VERIFY_DECODER_STAGE','VERIFY_GALLERY_STAGE','CONVERTER_CONTROL','ADVANCE_RIPPLE'].includes(command.type)){
+    if(['INVESTIGATE_PUZZLE','EDIT_CIRCUIT','TEST_CIRCUIT','APPLY_REPAIR','TOGGLE_INPUT','SET_DIAGNOSTIC','ADVANCE_LESSON','SET_BLUEPRINT_VIEW','VERIFY_DECODER_STAGE','ACK_DECODER_TRANSITION','VERIFY_GALLERY_STAGE','CONVERTER_CONTROL','ADVANCE_RIPPLE'].includes(command.type)){
       if(!p)return fail(getPuzzle(id)?'This repair is planned for a later implementation package.':'Unknown puzzle.');
       const a=accessible();if(a.state==='UNAVAILABLE')return fail(a.reason);
       if(command.type!=='INVESTIGATE_PUZZLE'&&a.state==='INVESTIGABLE')return fail(a.reason);
@@ -112,6 +114,7 @@ export function executeCommand(state,command,runtime){
       const spec=getPlayablePuzzle(id,w),meta=f.circuits[id],signature=functionalSignature(w.circuits[id]),ticket=f.tested[id];
       const prior=f.applications[id],previouslyApplied=!!(id==='ripple_adder'&&f.curriculum.rippleLegacy)||!!prior||f.lessonProgress[id]?.competency===true||!!f.curriculum.legacyEvidence?.[id];
       if(w.machines[id].certified&&prior?.signature===signature&&prior.contentVersion===spec.contentVersion&&prior.validatorVersion===spec.validatorVersion&&prior.functionalRevision===meta.functionalRevision)return {ok:true,duplicate:true,transactionId:prior.transactionId};
+      if(id==='ventilation'&&p01ManualRequired(w)&&!p01ManualPassed(w))return {ok:false,error:'Manually test INHIBIT = 0 and INHIBIT = 1 before engaging the first repair.'};
       const prereq=checkPrerequisites(w,id);if(!prereq.ok)return {ok:false,error:prereq.message};
       if(!ticket?.pass||ticket.signature!==signature||meta.signature!==signature||ticket.functionalRevision!==meta.functionalRevision||ticket.contentVersion!==spec.contentVersion||ticket.validatorVersion!==spec.validatorVersion||ticket.dependencyKey!==dependencySignature(w,id))return {ok:false,error:'This circuit or its prerequisites changed. Test the current revision before Apply.'};
       if(galleryEnabled(w)&&['firewall','adc_precision'].includes(id)&&!galleryStageProgress(w,id).complete)return fail('Verify both equipment stages before final testing or engagement.');
@@ -141,7 +144,7 @@ export function executeCommand(state,command,runtime){
       return {ok:true,applied:true,transactionId,reward};
     };
     switch(command.type){
-      case 'P01_GUIDE':result=p01GuideCommand(w,command);break;
+      case 'P01_GUIDE':result=p01GuideCommand(w,command);if(result.duplicate)return {ok:true,state,events:[],...result};break;
       case 'ADVANCE_OPENING_INTRO':
         if(!hasOpening(w)||!corePowered(w))return fail('Activate the emergency core first.');
         if(f.opening.briefingSeen)return {ok:true,state,events:[],duplicate:true};
@@ -177,7 +180,7 @@ export function executeCommand(state,command,runtime){
         if(galleryEnabled(w)&&['firewall','adc_precision'].includes(id))invalidateGalleryStages(w,id,before,graph);
         if(functional){
           const rippleInputs=['ripple_adder','addsub','float_nav'].includes(id)?f.diagnostics[id]?.inputs:null;
-          meta.functionalRevision++;meta.signature=signature;
+          meta.functionalRevision++;meta.signature=signature;if(id==='ventilation')resetP01Manual(w);
           delete f.tested[id];delete f.applications[id];delete f.diagnostics[id];delete f.curriculum.completed[id];
           if(rippleInputs)f.diagnostics[id]={inputs:{...rippleInputs},state:{},signature};
           runtime.invalidateRepair(w,id);
@@ -190,20 +193,24 @@ export function executeCommand(state,command,runtime){
       case 'ADVANCE_RIPPLE':return fail('P17 is a single four-adder construction. Place and wire the modules, then verify and engage.');
       case 'CONVERTER_CONTROL':{
         if(id!=='twos_complement'||w.machines[id].certified)return fail('This converter is already installed or unavailable.');
-        const c=advanceConverter(w.circuits[id].configuration,command.action);w.circuits[id].configuration=c;
+        const c=advanceConverter(w.circuits[id].configuration,command.action,command.bit);w.circuits[id].configuration=c;
         const meta=f.circuits[id];meta.functionalRevision++;meta.signature=functionalSignature(w.circuits[id]);delete f.tested[id];delete f.diagnostics[id];recordLesson(w,id,'BUILD');result={converter:c};break;
       }
+      case 'FLIGHT_PROGRAM_CONTROL':{result=flightProgramCommand(w,command,transactionId);if(result.duplicate)return {ok:true,state,events:[],duplicate:true};if(result.completed)event('lesson.completed',{id:'flight_program'});if(command.action==='finish-launch')event('voyage.completed',{id:'flight_program'});break;}
+      case 'MEMORY_DFF_CONTROL':{result=memoryLessonCommand(w,command,transactionId);if(result.reward)event('credits.earned',result.reward);if(result.duplicate)return {ok:true,state,events:[],duplicate:true};if(result.completed){event('lesson.completed',{id:MEMORY_ACTIVITY});event('blueprint.acquired',{blueprintId:REG4_BLUEPRINT,name:'FOUR-BIT REGISTER — REG4'});}break;}
       case 'SIGNED_BINARY_CONTROL':{const {state:decoder,...fields}=signedBinaryCommand(w,command);result={...fields,decoder};if(result.completed)event('lesson.completed',{id:'gallery.signed-binary'});break;}
       case 'GARDEN_BINARY_CONTROL':{const {state:decoder,...resultFields}=gardenDecoderCommand(w,command);result={...resultFields,decoder};if(result.completed)event('lesson.completed',{id:'garden.binary-decoder'});break;}
       case 'VERIFY_GALLERY_STAGE':{
         if(!galleryEnabled(w))return fail('This console belongs to the revised Gallery.');
         result=verifyGalleryStage(w,id,command.stage,transactionId);event(result.pass?'gallery.stage_verified':'gallery.stage_failed',{stage:result.stage});break;
       }
+      case 'ACK_DECODER_TRANSITION':{if(id!=='cryo_signed')return fail('This equipment has no sensor transition.');result=acknowledgeDecoderTransition(w);break;}
       case 'VERIFY_DECODER_STAGE':{
         if(id!=='cryo_signed')return fail('This equipment has no P11 sensor stages.');
         result=verifyDecoderStage(w,command.stage,transactionId);event(result.pass?'decoder.stage_verified':'decoder.stage_failed',{stage:result.stage});break;
       }
       case 'TEST_CIRCUIT':{
+        if(id==='ventilation'&&p01ManualRequired(w)&&!p01ManualPassed(w))return fail('Begin guided testing, select INHIBIT on its switch, and test both input states.');
         if(galleryEnabled(w)&&['firewall','adc_precision'].includes(id)&&!galleryStageProgress(w,id).complete)return fail('Verify both equipment stages before final testing or engagement.');
         if(id==='cryo_signed'&&!decoderProgress(w).complete)return fail('Verify both P11 sensor stages before full-system verification.');
         validatePilotBindings(w,id);
@@ -237,7 +244,7 @@ export function executeCommand(state,command,runtime){
         }
         let next=structuredClone(previous.state),error=null;
         if(REPAIRS[id].sequential)try{next=step(w.circuits[id],inputs,next).state;}catch(e){error=e.message;}
-        f.diagnostics[id]={inputs,state:next,signature,error};
+        f.diagnostics[id]={inputs,state:next,signature,error};if(id==='ventilation')noteP01ManualInput(w,command.type==='TOGGLE_INPUT',inputs.A);
         if(changes.length)event('input.toggled',{changes});
         const clock=REPAIRS[id].inputs.find(n=>n.role==='clock'),edge=clock&&changes.find(n=>n.inputId===clock.id&&!n.before&&n.after===1);
         if(edge&&!error)event('clock.rising_edge',{inputId:clock.id});

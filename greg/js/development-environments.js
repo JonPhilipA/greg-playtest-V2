@@ -21,11 +21,11 @@ export const DEVELOPMENT_ENVIRONMENTS=Object.freeze({
  ...GALLERY_SPLIT_ENVIRONMENTS,
  computation:Object.freeze({roomId:'computation',title:'The computation lab',subtitle:'DECK 01 / ARITHMETIC ENGINEERING',width:COMPUTATION_WIDTH,asset:'computationWorld',
   objective:'Explore five arithmetic teaching benches and recovered engineering whiteboards. This isolated preview grants no campaign progress.',
-  stops:Object.freeze([stop('entrance','Black Box Vault connection',70),...COMPUTATION_AREAS.map(a=>stop(a.id,'P'+a.number+' · '+a.label,a.station.walk)),stop('exit','Navigation Control entrance',1076)]),
+  stops:Object.freeze([stop('entrance','Environmental Test Bay connection',70),...COMPUTATION_AREAS.map(a=>stop(a.id,'P'+a.number+' · '+a.label,a.station.walk)),stop('exit','Memory Core entrance',1076)]),
   hotspots:Object.freeze([
-   station('preview-entrance','Black Box Vault connection',9,79,62,132,70,'The aft connection leads back to the protected Black Box Vault. This isolated classroom preview does not travel or change a saved campaign.'),
+   station('preview-entrance','Environmental Test Bay connection',9,79,62,132,70,'The aft connection leads back to the Environmental Test Bay. This isolated classroom preview does not travel or change a saved campaign.'),
    ...COMPUTATION_AREAS.map(a=>station('preview-'+a.id,'P'+a.number+' · '+a.label,a.station.x,a.station.y,a.station.w,a.station.h,a.station.walk,'An arithmetic teaching bench beneath an electronic engineering whiteboard. The campaign uses this equipment for its corresponding lesson; this isolated preview remains read-only.')),
-   station('preview-exit','Navigation Control connection',1086,79,62,132,1076,'Navigation Control is the next planned physical connection. This preview does not relocate existing puzzles or open a new campaign route.'),
+   station('preview-exit','Memory Core connection',1086,79,62,132,1076,'The Memory Core connects the Computation Lab to the Flight Deck. This isolated environment preview remains read-only.'),
   ])}),
 });
 export const developmentEnvironment=w=>Object.hasOwn(DEVELOPMENT_ENVIRONMENTS,w?.environmentPreview)?DEVELOPMENT_ENVIRONMENTS[w.environmentPreview]:null;

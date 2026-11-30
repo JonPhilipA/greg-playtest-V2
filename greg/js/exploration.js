@@ -1,4 +1,5 @@
 import {DOOR_CENTERS,doorHotspot} from './room-door-layout.js';
+import {finalRoomEnvironment} from './final-rooms.js';
 import {openingEnvironment,OPENING_WIDTHS} from './opening-layout.js';
 import {analysisEnvironment} from './development-environments.js';
 import {WORKSHOP_WIDTH} from './workshop-layout.js';
@@ -18,15 +19,16 @@ export const GARDEN_HOTSPOTS=Object.freeze([
  {id:'greg-filtration',label:'Speak to G.R.E.G. at filtration',x:506,y:61,w:32,h:42,walk:512},
  {id:'greg-emergency',label:'Speak to G.R.E.G. at emergency systems',x:1245,y:72,w:32,h:42,walk:1244},
 ]);
+export const GARDEN_OR_ART=Object.freeze({x:312,y:183,w:30,h:23});
 export const GARDEN_PICKUPS=Object.freeze({
- 'garden.or':{x:311,y:185,w:38,h:27,walk:324},
+ 'garden.or':{x:GARDEN_OR_ART.x-6,y:GARDEN_OR_ART.y-6,w:GARDEN_OR_ART.w+14,h:GARDEN_OR_ART.h+12,walk:294},
  'garden.nor-kit':{x:801,y:184,w:50,h:25,walk:809},
  'garden.demorgan-kit':{x:884,y:169,w:43,h:40,walk:905},
- 'garden.cutoff-kit':{x:1035,y:187,w:45,h:32,walk:1045},
+ 'garden.cutoff-kit':{x:1035,y:170.4,w:45,h:32,walk:1045},
 });
 export const extendedGarden=w=>w.room==='life'&&!isEngineeringDemo(w);
 export const extendedWorkshop=w=>w.room==='relay';
-export const environmentWidth=w=>analysisEnvironment(w)?.width??(openingEnvironment(w)?OPENING_WIDTHS[w.room]:extendedGarden(w)?GARDEN_WIDTH:extendedWorkshop(w)?WORKSHOP_WIDTH:VIEW_WIDTH);
+export const environmentWidth=w=>finalRoomEnvironment(w)?.width??analysisEnvironment(w)?.width??(openingEnvironment(w)?OPENING_WIDTHS[w.room]:extendedGarden(w)?GARDEN_WIDTH:extendedWorkshop(w)?WORKSHOP_WIDTH:VIEW_WIDTH);
 export const extendedEnvironment=w=>environmentWidth(w)>VIEW_WIDTH;
 export const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
 export const clampWorldX=(w,x)=>clamp(Number.isFinite(x)?x:70,20,environmentWidth(w)-20-(extendedEnvironment(w)?0:3));

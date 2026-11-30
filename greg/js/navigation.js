@@ -1,4 +1,5 @@
 import {openingEnvironment,OPENING_STOPS} from './opening-layout.js';
+import {finalRoomEnvironment} from './final-rooms.js';
 import {analysisEnvironment} from './development-environments.js';
 import {workstationStops} from './scene-workstations.js';
 // Coordinates belong to the environment; navigation never authorizes an interaction.
@@ -14,7 +15,7 @@ export const ENVIRONMENT_STOPS=Object.freeze({
  ]),
 });
 const singleScreen=Object.freeze([{id:'left',label:'Left end',x:20},{id:'right',label:'Right end',x:457}]);
-export function navigationStops(w){return workstationStops(w)??analysisEnvironment(w)?.stops??(openingEnvironment(w)?OPENING_STOPS[w.room]:w.room==='life'&&w.foundation?.demoMode?.kind==='nor-workbench'?singleScreen:ENVIRONMENT_STOPS[w.room]??singleScreen);}
+export function navigationStops(w){return finalRoomEnvironment(w)?.stops??workstationStops(w)??analysisEnvironment(w)?.stops??(openingEnvironment(w)?OPENING_STOPS[w.room]:w.room==='life'&&w.foundation?.demoMode?.kind==='nor-workbench'?singleScreen:ENVIRONMENT_STOPS[w.room]??singleScreen);}
 export function nextNavigationStop(w,x,direction){
  const stops=navigationStops(w);return direction>0?stops.find(s=>s.x>x+.75)??null:[...stops].reverse().find(s=>s.x<x-.75)??null;
 }

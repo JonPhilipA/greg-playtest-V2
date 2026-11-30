@@ -1,3 +1,4 @@
+import {ACTIVITY_COPY} from './dialogue-copy.js';
 export const UNSIGNED_CHALLENGES=Object.freeze([
  {stage:'read',bits:5,value:5,weights:true},
  {stage:'build',bits:11,value:11,weights:true},
@@ -51,13 +52,4 @@ export function validateChallenges(s,complete){
   if(s.stage!==list[s.challenge].stage||(s.stage==='read'&&s.bits!==list[s.challenge].bits)||(s.challenge>0&&!s.readCorrect))throw Error('Invalid binary challenge progress.');
  }
 }
-export function challengeGuidance(s){
- if(s.stage==='complete')return 'All four challenges passed. Binary calibration complete!';
- if(s.stage==='explore')return null;
- return [
- s.mode===undefined?'The weights are 8, 4, 2, and 1. Add the weights of the bits that are ON to read the decimal number.':'The signed weights are −8, 4, 2, and 1. Add the weights of the bits that are ON to read the decimal number.',
- "Now let's do it the other way around. I'll give you a number, and you figure out which bits to turn on.",
- "You're getting the hang of this! Let's try it again without the weights marked.",
- 'Build the requested number using the unmarked positions. Use Hint if you need the weights again.',
- ][s.challenge??0];
-}
+export function challengeGuidance(s){const copy=s.mode===undefined?ACTIVITY_COPY.unsigned:ACTIVITY_COPY.signed;if(s.stage==='complete')return copy.Completion;if(s.stage==='explore')return null;return copy[Object.keys(copy).find(key=>key.startsWith('Challenge '+((s.challenge??0)+1)+' —'))];}

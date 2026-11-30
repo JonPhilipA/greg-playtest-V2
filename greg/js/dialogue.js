@@ -1,3 +1,4 @@
+import {PUZZLE_COPY,ACTIVITY_COPY,NARRATIVE_COPY} from './dialogue-copy.js';
 import {GALLERY_REPAIRS} from './gallery-puzzles.js';
 import {CAMPAIGN_ROOMS,CAMPAIGN_REPAIRS,campaignObjective,ENDINGS,NAND_DIALOGUE} from './campaign.js';
 import {SAFETY_CUTOFF} from './repairs.js';
@@ -50,6 +51,13 @@ for(const [id,e] of Object.entries(ENDINGS))LINES['ending-'+id]=['G.R.E.G.',e.li
 
 for(const [id,r]of Object.entries(GALLERY_REPAIRS))LINES[id==='firewall'?'fixed-status-decoder':'fixed-'+id]=['G.R.E.G.',r.restored];
 
-LINES['gallery-chapter-complete']=['G.R.E.G.','Listening Gallery complete. Flags, characters, and storage types are trustworthy again. The Computation Lab is our next destination; its campaign lessons are not yet available.'];
+LINES['gallery-chapter-complete']=['G.R.E.G.','Listening Gallery complete. The sensors, character data, and storage types are trustworthy again. The Computation Lab is our next destination.'];
 
 LINES['signed-binary-intro']=['G.R.E.G.','Before checking the sensors, let’s try signed numbers at the binary-data workstation. The same bits can represent a different value.'];
+
+const ambientKeys=['awake','core-awake','fan','sensor','panel','restored','stable'];NARRATIVE_COPY['First Engine Room — Ambient exploration (separate triggers)'].forEach((line,i)=>{LINES[ambientKeys[i]]=['G.R.E.G.',line.text];});
+for(const [id,c]of Object.entries(PUZZLE_COPY))if(c.completion&&LINES['fixed-'+id])LINES['fixed-'+id]=['G.R.E.G.',c.completion];
+LINES['garden-exit-fault']=['G.R.E.G.',ACTIVITY_COPY.demorgan['Door failure']];
+LINES['scrubber-fault-short']=['G.R.E.G.',ACTIVITY_COPY.demorgan.Problem];LINES['scrubber-spares-short']=['G.R.E.G.',ACTIVITY_COPY.demorgan['Available parts']];LINES['scrubber-service-restored']=['G.R.E.G.',ACTIVITY_COPY.demorgan.Transition];
+LINES['signed-binary-intro']=['G.R.E.G.',ACTIVITY_COPY.signed.Introduction];
+const confrontation=NARRATIVE_COPY['Maintenance archive — First confrontation'];LINES.evasive=['G.R.E.G.',confrontation[0].text];LINES.complete=['G.R.E.G.',confrontation[1].text];

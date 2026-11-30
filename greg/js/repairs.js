@@ -1,3 +1,4 @@
+import {revisePuzzleText} from './dialogue-copy.js';
 import {ALU_SPEC} from './alu-foundation.js';
 import {RIPPLE_SPEC} from './ripple-adder.js';
 import {ADDSUB_SPEC} from './arithmetic-curriculum.js';
@@ -60,3 +61,5 @@ Object.defineProperty(CAMPAIGN_REPAIRS,'addsub',{value:ADDSUB_SPEC,enumerable:fa
 
 Object.defineProperty(REPAIRS,'float_nav',{value:ALU_SPEC,enumerable:false});
 Object.defineProperty(CAMPAIGN_REPAIRS,'float_nav',{value:ALU_SPEC,enumerable:false});
+
+for(const id of Object.getOwnPropertyNames(REPAIRS))revisePuzzleText(id,REPAIRS[id]);
